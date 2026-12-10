@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "updated_at": "2026-12-10",
+  "summary": "首次公开发布：单包自包含学习助理、9 类可交互可打印学习卡片、配套教材准备与自动更新能力",
+  "repo": "shiyuanecho/shiyuanskill",
+  "skills": [
+    "shiyuanskill",
+    "study-material",
+    "shiyuanskill-update"
+  ]
+}

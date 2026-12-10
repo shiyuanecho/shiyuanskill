@@ -21,6 +21,7 @@
 | 阅读理解与作文 | 「这篇阅读没答全」「帮我看看作文」 | 拆审题、找文本依据、抓最小改动，不替孩子代写 |
 | 试卷分析与学习规划 | 发一张考完的试卷，或说「安排下周复习」 | 拆解错因、沉淀考前个人避坑卡，按考试倒计时排出可执行周计划 |
 | 课本与学习材料准备 | 「帮我找七年级上册数学课本」或发课本照片 / PDF | 优先归档你手上的课本照片或 PDF；没有时自动尝试获取对应人教版电子课本或给出官方获取路径 |
+| 检查与同步更新 | 「检查 shiyuanskill 更新」「帮我更新一下 shiyuanskill」 | 自动对比版本号并安全同步最新版（连不上 GitHub 时自动尝试国内镜像），不动孩子的学习档案 |
 
 ---
 
@@ -32,6 +33,7 @@
 skills/
 ├── shiyuanskill/                     主 Skill（单包自包含，核心学习助理）
 │   ├── SKILL.md                      总入口：双模式自适应、家长一屏手卡、小初高策略、情绪止损、学科路由
+│   ├── version.json                  当前版本号与更新说明
 │   ├── references/                   按任务按需读取，不一次性占满上下文
 │   │   ├── case-schema.md            学情档案、七类错因与考前自查清单规范
 │   │   ├── page-spec.md              9 类学习卡片排版与交互规范
@@ -47,10 +49,13 @@ skills/
 │   └── scripts/                      可选本地增强脚本（无 Python 环境时自动降级，不影响主流程）
 │       ├── render.py                 把 Markdown 渲染成交互式白底网页与 A4 打印 PDF（内置离线公式排版）
 │       └── pdfshot.py                跨平台课本 PDF 截图（自动探测 pymupdf / pdftoppm / macOS Quartz）
-└── study-material/                   配套取材能力（本地课本照片/PDF 归档 + 人教社电子教材备选获取）
-    ├── SKILL.md                      取材流程与质量核查规则
-    ├── references/sources.md         覆盖边界、已知限制与版权说明
-    └── scripts/textbook.py           基于开源项目 FreePEP 的薄封装脚本（首次按需拉取到本机缓存）
+├── study-material/                   配套取材能力（本地课本照片/PDF 归档 + 人教社电子教材备选获取）
+│   ├── SKILL.md                      取材流程与质量核查规则
+│   ├── references/sources.md         覆盖边界、已知限制与版权说明
+│   └── scripts/textbook.py           基于开源项目 FreePEP 的薄封装脚本（首次按需拉取到本机缓存）
+└── shiyuanskill-update/              安全更新助手（多安装方式自适应 + 国内镜像自动轮询 + 失败自动回滚）
+    ├── SKILL.md                      检查更新与一键更新流程
+    └── scripts/update.py             零第三方依赖更新脚本（支持 Git、在线压缩包、国内镜像与离线 ZIP）
 ```
 
 ---
@@ -74,19 +79,33 @@ skills/
 npx skills add shiyuanecho/shiyuanskill
 ```
 
-### 方式二：下载仓库或压缩包，导入本地智能体
+### 方式二：克隆仓库安装（适合没装 Node.js 或 `npx` 跑不通时）
 
-1. 下载本仓库，取出 `skills/` 下的 `shiyuanskill/`（如需配套教材获取能力，可一并放入 `study-material/`）。
-2. 复制到你所用智能体的 Skill 目录，例如：
-   - 通用 Agents：`~/.agents/skills/`
-   - Claude Code：`~/.claude/skills/`
-   - WorkBuddy：`~/.workbuddy/skills/`
-   - Codex：`~/.codex/skills/`
-3. 也可以在本地仓库目录里用软链接入，后续拉取更新自动生效：
-   ```bash
-   ln -sfn "$PWD/skills/shiyuanskill" ~/.agents/skills/shiyuanskill
-   ln -sfn "$PWD/skills/study-material" ~/.agents/skills/study-material
-   ```
+直接把仓库链接发给你的本地 AI 助手说「帮我把这个仓库克隆下来，把 `skills/` 下的目录装到你的 Skill 目录里」，或自己运行：
+
+```bash
+# 官方地址
+git clone https://github.com/shiyuanecho/shiyuanskill.git
+
+# 国内直连 GitHub 较慢或打不开时，可尝试镜像克隆地址（公益镜像可用性随时间变化）
+git clone https://gitclone.com/github.com/shiyuanecho/shiyuanskill.git
+# 或
+git clone https://kkgithub.com/shiyuanecho/shiyuanskill.git
+```
+
+克隆完成后，把 `skills/` 下的三个文件夹复制到你所用智能体的 Skill 目录（或建软链）：
+
+```bash
+ln -sfn "$PWD/shiyuanskill/skills/shiyuanskill" ~/.agents/skills/shiyuanskill
+ln -sfn "$PWD/shiyuanskill/skills/study-material" ~/.agents/skills/study-material
+ln -sfn "$PWD/shiyuanskill/skills/shiyuanskill-update" ~/.agents/skills/shiyuanskill-update
+```
+
+常见本地智能体的 Skill 目录位置：
+- 通用 Agents：`~/.agents/skills/`
+- Claude Code：`~/.claude/skills/`
+- WorkBuddy：`~/.workbuddy/skills/`
+- Codex：`~/.codex/skills/`
 
 ### 方式三：网页端 / 手机端纯对话平台（豆包、元宝、扣子、ChatGPT、Claude 等）
 
@@ -99,7 +118,15 @@ npx skills add shiyuanecho/shiyuanskill
 
 ---
 
-## 五、本地学习区目录（仅本地文件模式使用）
+## 五、以后怎么更新
+
+- **本地智能体用户**：直接对 AI 说一句「检查 shiyuanskill 更新」或「更新 shiyuanskill」。更新助手会自动识别你是哪种方式安装的，优先连官方 GitHub，连不上时自动轮询国内常用镜像（`ghfast.top`、`kkgithub.com`、`gitclone.com`），更新失败会自动回滚，**绝不会修改孩子的学习区文件、错题本或你安装的其他 Skill**。
+- **离线压缩包更新**：如果当前网络暂时连不上任何外部站点，把新拿到的 `shiyuanskill.zip` 发给 AI，说一句「用这个压缩包更新 shiyuanskill」即可离线安全替换。
+- **网页端 / 手机端用户**：问 AI 当前版本后，拿最新版 `SKILL.md` 和 `references/` 覆盖替换即可，备忘录里的「学情存档块」完全不用动。
+
+---
+
+## 六、本地学习区目录（仅本地文件模式使用）
 
 在支持本地读写的平台上，AI 会自动帮你维护以下三层目录（默认位置可自定义）：
 
@@ -114,7 +141,7 @@ npx skills add shiyuanecho/shiyuanskill
 
 ---
 
-## 六、致谢与来源说明
+## 七、致谢与来源说明
 
 - `skills/study-material/` 中的人教社电子教材备选获取能力，底层调用开源项目 **[FreePEP](https://github.com/siknet/FreePEP)**（原作者：**[siknet](https://github.com/siknet)**，MIT 协议）。本仓库未直接搬运其源码，仅保留薄封装脚本并在首次使用时按需拉取至本机缓存目录（依赖 `playwright`、`Pillow`、`cryptography` 与 `playwright install chromium`）。
 - 教材版权归人民教育出版社及相应版权方所有。该能力仅作个人学习时的备选工具，请优先使用纸质课本、学校电子版或国家中小学智慧教育平台，下载内容仅供个人自用，不传播、不销售。
