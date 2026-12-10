@@ -1,0 +1,19 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.pyo
+.workbuddy/
+node_modules/
+*.log
+
+# 历史快照与临时备份
+_旧版/
+*.bak
+*.bak-*
+
+# 本机设计稿、测试记录与样例文件（不影响使用，仅留本地）
+docs/
+
+# 本地打包分发产物（不进 Git 仓库）
+dist/
+*.zip
