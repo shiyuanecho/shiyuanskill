@@ -26,7 +26,7 @@
 
 1. 在平台里新建一个智能体（或助手 / 项目）；
 2. 打开本仓库的 `skills/shiyuanskill/SKILL.md`，把正文复制粘贴到智能体的「指令 / 系统提示词」里；
-3. 如果平台支持上传知识库文件，把 `skills/shiyuanskill/references/` 里的 11 个文档传进去（不支持上传也没关系，只贴 `SKILL.md` 就能用）；
+3. 如果平台支持上传知识库文件，把 `skills/shiyuanskill/references/` 里的 11 个文档传进去（不支持上传也没关系，`SKILL.md` 已内置五步辅导、家长手卡、作业核对和存档块完整骨架，单贴也能稳跑核心流程）；
 4. 每次学完复制 AI 末尾的「学情存档块」存进备忘录，下次继续学之前粘贴发给它就行。
 
 ### 以后怎么更新
@@ -58,7 +58,7 @@
 
 | 运行环境 | 学习记录怎么存 | 学习卡片怎么交 |
 | --- | --- | --- |
-| **本地文件模式**（WorkBuddy、Claude Code、Codex、Cursor、Antigravity 等） | 自动在本地学习区建档并持续更新（路径记在 `~/.shiyuanskill/config.json`） | 保存 `.md`，有 Python 时自动渲染成可勾选、可存进度、可一键复制结果发给 AI、可导出 PDF 打印的 `.html` |
+| **本地文件模式**（WorkBuddy、Claude Code、Codex、Cursor、Antigravity 等） | 自动在本地学习区建档并持续更新（路径记在 `~/.shiyuanskill/config.json`，支持多孩家庭按孩子称呼分目录建档不串档） | 保存 `.md`，有 Python 时自动渲染成可勾选、可存进度、可一键复制结果发回 AI 批改回写、可导出 PDF 打印的 `.html` |
 | **纯对话通用模式**（豆包、元宝、扣子、ChatGPT、Claude 网页或手机端等） | 不要求建文件夹，对话末尾自动生成「学情存档块」，下次粘贴即可续接 | 直接在对话里输出结构清晰的 Markdown 学习卡片 |
 
 ---
