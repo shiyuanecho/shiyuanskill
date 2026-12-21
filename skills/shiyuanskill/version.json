@@ -1,7 +1,7 @@
 {
-  "version": "1.4.2",
+  "version": "1.4.3",
   "updated_at": "2026-12-21",
-  "summary": "锁定自我介绍中的小节标题为「平时会自动帮你记录和跟进的三件事」与「家长校验（引导者校验）」，避免弱模型复读禁词",
+  "summary": "在 SKILL.md 给出可直接照搬的自我介绍完整模板，并清理 case-schema.md 中的「反复踩的坑」，彻底避免快速模型输出「底层」等开发词",
   "repo": "shiyuanecho/shiyuanskill",
   "skills": [
     "shiyuanskill",
