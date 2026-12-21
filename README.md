@@ -16,7 +16,7 @@
 请帮我安装 shiyuanSkill 学习助理（仓库地址：https://github.com/shiyuanecho/shiyuanskill）。
 请按下面顺序帮我装好：
 1. 优先运行 npx skills add shiyuanecho/shiyuanskill 安装；
-2. 如果 npx 跑不通或连不上 GitHub，请改用 git clone 克隆仓库（官方地址 https://github.com/shiyuanecho/shiyuanskill.git ，连不上可试国内镜像 https://gitclone.com/github.com/shiyuanecho/shiyuanskill.git 或 https://kkgithub.com/shiyuanecho/shiyuanskill.git），把里面 skills/ 下的 shiyuanskill、study-material、shiyuanskill-update 三个文件夹装到你的 Skill 目录；
+2. 如果 npx 跑不通或连不上 GitHub，请改用 git clone 克隆仓库（官方地址 https://github.com/shiyuanecho/shiyuanskill.git ，连不上可试国内镜像 https://gitclone.com/github.com/shiyuanecho/shiyuanskill.git 或 https://kkgithub.com/shiyuanecho/shiyuanskill.git），把里面 skills/ 下的 shiyuanskill、study-material、study-worksheet、shiyuanskill-update 四个文件夹装到你的 Skill 目录；
 3. 装好后告诉我一声，我直接开始用。
 ```
 
@@ -53,6 +53,7 @@
 | 阅读理解与作文 | 「这篇阅读没答全」「帮我看看作文」 | 拆审题、找文本依据、抓最小改动，不替孩子代写 |
 | 试卷分析与短周期打卡规划 | 发一张考完的试卷，或说「考前这 5 天怎么冲刺」 | 拆解错因、沉淀考前个人避坑卡，按 1 周跟学、考前 3–14 天冲刺或寒暑假短期排出带防崩预案的打卡表 |
 | 课本与学习材料准备 | 「帮我找七年级上册数学课本」或发课本照片 / PDF | 优先归档你手上的课本照片或 PDF；没有时自动尝试获取对应人教版电子课本或给出官方获取路径 |
+| 字词默写与描红字帖（工具类） | 拍课本词语表、写字表或英语单词表，说「做成可打印练习单 / 默写单 / 描红字帖」 | 一键生成 A4 竖版语文字词练习单（田字格+多音字+组词）、英语四线三格默写单或带笔顺的同步生字描红字帖，支持 HTML 打印与 PDF 导出 |
 
 ---
 
@@ -80,7 +81,7 @@ npx skills add shiyuanecho/shiyuanskill
 git clone https://github.com/shiyuanecho/shiyuanskill.git
 ```
 
-再把 `skills/` 下的 `shiyuanskill`、`study-material`、`shiyuanskill-update` 放到你所用智能体的 Skill 目录（如 `~/.agents/skills/`、`~/.workbuddy/skills/`、`~/.claude/skills/`、`~/.codex/skills/`）。
+再把 `skills/` 下的 `shiyuanskill`、`study-material`、`study-worksheet`、`shiyuanskill-update` 放到你所用智能体的 Skill 目录（如 `~/.agents/skills/`、`~/.workbuddy/skills/`、`~/.claude/skills/`、`~/.codex/skills/`）。
 
 ---
 
@@ -93,7 +94,8 @@ skills/
 │   ├── version.json                  当前版本号与更新说明
 │   ├── references/                   12 份分场景流程与规范（含首位学情全面诊断），按需加载
 │   └── scripts/                      本地可选增强脚本（render.py 网页与 PDF 渲染、pdfshot.py 课本截图）
-├── study-material/                   配套取材能力（课本照片/PDF 归档 + 人教社电子教材备选获取）
+├── study-material/                   配套取材工具（课本照片/PDF 归档 + 人教社电子教材备选获取）
+├── study-worksheet/                  配套打印工具（词语表/单词表/写字表 → A4 练习单、四线三格默写单、描红字帖）
 └── shiyuanskill-update/              安全更新助手（自动适配安装方式 + 国内镜像兜底 + 失败自动回滚）
 ```
 

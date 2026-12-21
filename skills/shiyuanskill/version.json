@@ -1,11 +1,12 @@
 {
-  "version": "1.4.3",
+  "version": "1.5.0",
   "updated_at": "2026-12-21",
-  "summary": "在 SKILL.md 给出可直接照搬的自我介绍完整模板，并清理 case-schema.md 中的「反复踩的坑」，彻底避免快速模型输出「底层」等开发词",
+  "summary": "新增工具类子 Skill study-worksheet：支持将小学语文词语表、英语单词表、课后写字表一键生成可打印的 A4 语文字词练习单（田字格+多音字+组词）、英语四线三格默写单与同步生字描红字帖",
   "repo": "shiyuanecho/shiyuanskill",
   "skills": [
     "shiyuanskill",
     "study-material",
+    "study-worksheet",
     "shiyuanskill-update"
   ]
 }
