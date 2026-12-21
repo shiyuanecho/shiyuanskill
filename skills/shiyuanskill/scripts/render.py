@@ -179,7 +179,7 @@ def inline(s: str) -> str:
         ),
         s,
     )
-    # 行内 ☐ 选项（如「☐ 很稳」「☐ 有点悬」）转成可点击打勾控件
+    # 行内 ☐ 选项（如「☐ 确定会」「☐ 不确定」）转成可点击打勾控件
     s = re.sub(
         r"☐\s*([^\s☐☑　，。；、）)]+)",
         r'<span class="inline-cb" role="checkbox" aria-checked="false" tabindex="0">'
@@ -441,7 +441,7 @@ def render_fold(buf: list[str]) -> str:
             '<div class="leitner">'
             '<span class="inline-cb" role="checkbox" aria-checked="false" tabindex="0"><span class="icb-box">☐</span><span class="icb-txt">明天</span></span>'
             '<span class="inline-cb" role="checkbox" aria-checked="false" tabindex="0"><span class="icb-box">☐</span><span class="icb-txt">3天</span></span>'
-            '<span class="inline-cb" role="checkbox" aria-checked="false" tabindex="0"><span class="icb-box">☐</span><span class="icb-txt">稳了</span></span>'
+            '<span class="inline-cb" role="checkbox" aria-checked="false" tabindex="0"><span class="icb-box">☐</span><span class="icb-txt">记牢了</span></span>'
             "</div></td>"
             "</tr>"
         )
