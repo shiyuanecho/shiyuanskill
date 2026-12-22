@@ -343,10 +343,18 @@ def render_en_dictation(data: dict) -> str:
             zh = str(it.get("zh") or "")
             prompt = zh if mode == "zh2en" else en
             ans = en if mode == "zh2en" else zh
+            safe_en = html.escape(en, quote=True)
+            tts_html = (
+                f'<button type="button" class="tts-btn" data-speak="{safe_en}" '
+                'onclick="speakUS(this.dataset.speak, this)" title="点击听标准美音发音">美音</button>'
+                if en
+                else ""
+            )
             cards.append(
                 '<div class="en-item">'
                 f'<div class="en-prompt"><span class="en-no">{no}.</span> '
                 f'<span class="en-txt">{esc(prompt)}</span>'
+                f'{tts_html}'
                 f'<span class="en-ans-inline">{esc(ans)}</span></div>'
                 '<div class="four-lines">'
                 '<span class="fl-1"></span><span class="fl-2"></span>'
@@ -381,6 +389,8 @@ def render_en_dictation(data: dict) -> str:
 
     items_json = json.dumps(items, ensure_ascii=False)
     toolbar_extra = (
+        '<button type="button" class="tb-btn" id="ttsRateBtn" onclick="toggleTtsRate(this)">美音：正常</button>'
+        '<button type="button" class="tb-btn" id="autoDictBtn" onclick="toggleAutoDictate(this)">自动听写</button>'
         '<button type="button" class="tb-btn" onclick="shuffleWords()">打乱顺序</button>'
         '<button type="button" class="tb-btn" id="toggleEnAnsBtn" onclick="toggleEnAns()">显示参考答案</button>'
     )
@@ -403,6 +413,15 @@ def render_en_dictation(data: dict) -> str:
     .en-no { color: #777; font-size: 11.5px; font-weight: 600; }
     .en-ans-inline { display: none; margin-left: auto; color: #0066cc; font-weight: 600; font-family: Arial, sans-serif; font-size: 12.5px; }
     body.show-ans .en-ans-inline { display: inline; }
+    .tts-btn {
+      margin-left: 4px; padding: 1px 7px; border-radius: 999px;
+      border: 1px solid #c2dcf7; background: #f2f8ff; color: #0066cc;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .tts-btn:hover { background: #0066cc; color: #fff; border-color: #0066cc; }
+    .tts-btn.speaking { background: #1e7a52; color: #fff; border-color: #1e7a52; }
+    .en-item.tts-active { background: #f2f8ff; border-radius: 6px; padding: 3px 5px; margin: -3px -5px; }
+    @media print { .tts-btn { display: none !important; } }
 
     /* 标准英语四线三格：3 等分 27px 高度 */
     .four-lines { position: relative; height: 27px; width: 100%; }
@@ -421,12 +440,134 @@ def render_en_dictation(data: dict) -> str:
     js = f"""
     const RAW_ITEMS = {items_json};
     const MODE = {json.dumps(mode)};
+    let ttsRate = Number(localStorage.getItem("shiyuanskill::ttsRate") || "1");
+    if (!Number.isFinite(ttsRate) || ttsRate < 0.5 || ttsRate > 1.5) ttsRate = 1;
+    let usVoice = null;
+    let curAudio = null;
+    let autoTimer = null;
+    let autoRunning = false;
+
+    function pickUsVoice() {{
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const us = voices.filter((v) => /^en[-_]US$/i.test(v.lang || ""));
+      const prefer = ["Samantha", "Google US English", "Microsoft Aria", "Microsoft Jenny", "Alex", "Allison", "Ava", "Zoe", "Siri"];
+      for (const name of prefer) {{
+        const hit = us.find((v) => (v.name || "").indexOf(name) !== -1);
+        if (hit) return hit;
+      }}
+      return us[0] || voices.find((v) => /^en/i.test(v.lang || "")) || null;
+    }}
+    if ("speechSynthesis" in window) {{
+      usVoice = pickUsVoice();
+      window.speechSynthesis.onvoiceschanged = () => {{ usVoice = pickUsVoice(); }};
+    }}
+    (function initRateBtn() {{
+      const b = document.getElementById("ttsRateBtn");
+      if (b) b.textContent = ttsRate < 0.9 ? "美音：慢速" : "美音：正常";
+    }})();
+
+    function toggleTtsRate(btn) {{
+      ttsRate = ttsRate < 0.9 ? 1.0 : 0.78;
+      try {{ localStorage.setItem("shiyuanskill::ttsRate", String(ttsRate)); }} catch (e) {{}}
+      btn.textContent = ttsRate < 0.9 ? "美音：慢速" : "美音：正常";
+    }}
+
+    function speakFallbackLocal(text, btn, onEnd) {{
+      if (!("speechSynthesis" in window)) {{
+        if (btn) btn.classList.remove("speaking");
+        if (onEnd) onEnd();
+        return;
+      }}
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      u.rate = ttsRate;
+      const v = usVoice || pickUsVoice();
+      if (v) u.voice = v;
+      u.onend = u.onerror = () => {{ if (btn) btn.classList.remove("speaking"); if (onEnd) onEnd(); }};
+      window.speechSynthesis.speak(u);
+    }}
+
+    function speakUS(text, btn, onEnd) {{
+      if (!text) return;
+      if (curAudio) {{ try {{ curAudio.pause(); }} catch (e) {{}} curAudio = null; }}
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      document.querySelectorAll(".tts-btn.speaking").forEach((b) => b.classList.remove("speaking"));
+      if (btn) btn.classList.add("speaking");
+      try {{
+        const a = new Audio("https://dict.youdao.com/dictvoice?audio=" + encodeURIComponent(text) + "&type=2");
+        a.playbackRate = ttsRate;
+        curAudio = a;
+        let settled = false;
+        const finish = () => {{
+          if (settled) return;
+          settled = true;
+          if (curAudio === a) curAudio = null;
+          if (btn) btn.classList.remove("speaking");
+          if (onEnd) onEnd();
+        }};
+        const fallback = () => {{
+          if (settled) return;
+          settled = true;
+          if (curAudio === a) curAudio = null;
+          speakFallbackLocal(text, btn, onEnd);
+        }};
+        a.onended = finish;
+        a.onerror = fallback;
+        const p = a.play();
+        if (p && typeof p.catch === "function") p.catch(fallback);
+      }} catch (e) {{
+        speakFallbackLocal(text, btn, onEnd);
+      }}
+    }}
+
+    function stopAutoDictate() {{
+      autoRunning = false;
+      if (autoTimer) {{ clearTimeout(autoTimer); autoTimer = null; }}
+      if (curAudio) {{ try {{ curAudio.pause(); }} catch (e) {{}} curAudio = null; }}
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      document.querySelectorAll(".en-item.tts-active").forEach((el) => el.classList.remove("tts-active"));
+      const b = document.getElementById("autoDictBtn");
+      if (b) b.textContent = "自动听写";
+    }}
+
+    function toggleAutoDictate(btn) {{
+      if (autoRunning) {{ stopAutoDictate(); return; }}
+      const btns = Array.from(document.querySelectorAll(".en-item .tts-btn"));
+      if (!btns.length) return;
+      autoRunning = true;
+      btn.textContent = "停止听写";
+      let idx = 0;
+      const runNext = () => {{
+        if (!autoRunning || idx >= btns.length) {{ stopAutoDictate(); return; }}
+        const cur = btns[idx];
+        const card = cur.closest(".en-item");
+        document.querySelectorAll(".en-item.tts-active").forEach((el) => el.classList.remove("tts-active"));
+        if (card) {{ card.classList.add("tts-active"); card.scrollIntoView({{ block: "nearest", behavior: "smooth" }}); }}
+        const word = cur.dataset.speak;
+        speakUS(word, cur, () => {{
+          if (!autoRunning) return;
+          autoTimer = setTimeout(() => {{
+            if (!autoRunning) return;
+            speakUS(word, cur, () => {{
+              if (!autoRunning) return;
+              idx += 1;
+              autoTimer = setTimeout(runNext, 2600);
+            }});
+          }}, 900);
+        }});
+      }};
+      runNext();
+    }}
+
     function toggleEnAns() {{
       const on = document.body.classList.toggle("show-ans");
       const btn = document.getElementById("toggleEnAnsBtn");
       if (btn) btn.textContent = on ? "隐藏参考答案" : "显示参考答案";
     }}
     function shuffleWords() {{
+      stopAutoDictate();
       const arr = RAW_ITEMS.slice();
       for (let i = arr.length - 1; i > 0; i--) {{
         const j = Math.floor(Math.random() * (i + 1));
@@ -440,6 +581,8 @@ def render_en_dictation(data: dict) -> str:
         const ans = MODE === "zh2en" ? it.en : it.zh;
         node.querySelector(".en-txt").textContent = prompt || "";
         node.querySelector(".en-ans-inline").textContent = ans || "";
+        const tb = node.querySelector(".tts-btn");
+        if (tb) tb.dataset.speak = it.en || "";
       }});
     }}
     """

@@ -421,8 +421,26 @@ def render_kpi(buf: list[str]) -> str:
     return f'<div class="kpi-row" style="--cols:{cols}">{"".join(items)}</div>'
 
 
+def extract_en_speak_text(ans: str, prompt: str) -> str:
+    """从听写/默写行中提取适合美音 TTS 朗读的纯英文词句（去掉音标和中文注释）。"""
+    for cand in (ans, prompt):
+        if not cand or not re.search(r"[A-Za-z]{2,}", cand):
+            continue
+        cleaned = re.sub(r"/[^/]{1,40}/", " ", cand)
+        cleaned = re.sub(r"\[[^\]]{1,40}\]", " ", cleaned)
+        cleaned = re.sub(r"（[^）]*）|\([^)]*\)", " ", cleaned)
+        # 取连续英文词组（含常见撇号、连字符、空格和句末标点）
+        segs = re.findall(r"[A-Za-z][A-Za-z'\-.,?!\s]*[A-Za-z.?!]|[A-Za-z]{2,}", cleaned)
+        joined = " ".join(s.strip() for s in segs if s.strip())
+        joined = re.sub(r"\s+", " ", joined).strip()
+        if len(joined) >= 2:
+            return joined
+    return ""
+
+
 def render_fold(buf: list[str]) -> str:
     rows = []
+    has_en_tts = False
     for i, raw in enumerate(buf, 1):
         s = re.sub(r"^[-*]\s+", "", raw.strip())
         if not s:
@@ -432,10 +450,19 @@ def render_fold(buf: list[str]) -> str:
         ans = parts[1] if len(parts) > 1 else ""
         tip = parts[2] if len(parts) > 2 else ""
         tip_html = f'<div class="fold-tip">{inline(tip)}</div>' if tip else ""
+        en_text = extract_en_speak_text(ans, prompt)
+        tts_html = ""
+        if en_text:
+            has_en_tts = True
+            safe_attr = html.escape(en_text, quote=True)
+            tts_html = (
+                f' <button type="button" class="tts-btn" data-speak="{safe_attr}" '
+                'onclick="speakUS(this.dataset.speak, this)" title="点击听标准美音发音">美音</button>'
+            )
         rows.append(
             "<tr>"
             f'<td class="fold-num">{i}</td>'
-            f'<td class="fold-prompt">{inline(prompt)}</td>'
+            f'<td class="fold-prompt">{inline(prompt)}{tts_html}</td>'
             '<td class="fold-write edit-cell" contenteditable="true" spellcheck="false"></td>'
             f'<td class="fold-ans"><div class="fold-word">{inline(ans)}</div>{tip_html}'
             '<div class="leitner">'
@@ -445,9 +472,15 @@ def render_fold(buf: list[str]) -> str:
             "</div></td>"
             "</tr>"
         )
+    auto_dict_btn = (
+        '<button type="button" class="fold-toggle tts-ctrl" onclick="toggleAutoDictate(this)">连续听写</button>'
+        if has_en_tts
+        else ""
+    )
     return (
         '<div class="fold-wrap">'
-        '<div class="fold-hint">打印用法：沿右侧虚线向后折遮住答案，在中间空白栏手写默写。屏幕用法：点下方「遮住/显示答案列」按钮，直接点中间格子打字默写并勾选熟练度。'
+        '<div class="fold-hint">打印用法：沿右侧虚线向后折遮住答案，在中间空白栏手写默写。屏幕用法：点「遮住/显示答案列」按钮，直接点中间格子打字默写；英文词句可点「美音」免费听标准美式发音。'
+        f'{auto_dict_btn}'
         '<button type="button" class="fold-toggle" onclick="toggleFoldAns(this)">先遮住答案列</button></div>'
         '<table class="fold-table"><thead><tr>'
         '<th class="fold-num">#</th><th>线索提示</th><th>遮盖默写区（可手写/打字）</th>'
@@ -1159,6 +1192,16 @@ h3, h4 {{ font-size: 14.5px; font-weight: 700; color: #182026; margin: 14px 0 6p
   user-select: none;
 }}
 .fold-word {{ font-weight: 700; color: var(--blue); font-size: 14.5px; transition: filter .15s; }}
+.tts-btn {{
+  display: inline-flex; align-items: center; gap: 3px;
+  margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--blue-bd); background: var(--blue-bg); color: var(--blue);
+  font-size: 11px; font-weight: 600; cursor: pointer; vertical-align: 1px;
+  transition: all .15s;
+}}
+.tts-btn:hover {{ background: var(--blue); color: #fff; border-color: var(--blue); }}
+.tts-btn.speaking {{ background: var(--green); color: #fff; border-color: var(--green); }}
+tr.tts-active td {{ background: #eef6ff !important; }}
 .fold-tip {{ font-size: 12px; color: var(--muted); margin-top: 2px; transition: filter .15s; }}
 .leitner {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 11.5px; }}
 
@@ -1361,6 +1404,7 @@ hr {{ border: none; border-top: 1px solid var(--line); margin: 18px 0; }}
   main {{ max-width: 100%; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }}
   .tool-bar, .fold-toggle {{ display: none !important; }}
   .fold-wrap.hide-ans .fold-word, .fold-wrap.hide-ans .fold-tip {{ filter: none; opacity: 1; }}
+  .tts-btn, .tts-ctrl {{ display: none !important; }}
 
   .doc-head {{ padding-bottom: 9px; margin-bottom: 11px; }}
   .head-bar {{ margin-bottom: 4px; }}
@@ -1456,6 +1500,7 @@ hr {{ border: none; border-top: 1px solid var(--line); margin: 18px 0; }}
   <div class="head-bar">
     {badge}
     <div class="tool-bar">
+      <button type="button" class="tool-btn tts-ctrl" id="ttsRateBtn" style="display:none" onclick="toggleTtsRate(this)">美音：正常</button>
       <button type="button" class="tool-btn" onclick="resetCardState()">清空重做</button>
       <button type="button" class="tool-btn copy-btn" onclick="copyResultForAI(this)">复制结果发给 AI</button>
       <button type="button" class="tool-btn primary" onclick="window.print()">打印 / 存为 PDF</button>
@@ -1534,6 +1579,137 @@ hr {{ border: none; border-top: 1px solid var(--line); margin: 18px 0; }}
     btn.textContent = hidden ? "显示答案核对" : "先遮住答案列";
   }};
 
+  /* ---- 免费美音发音：优先有道真人美音（en-US，零密钥），离线自动降级浏览器原生美音 ---- */
+  let ttsRate = Number(localStorage.getItem("shiyuanskill::ttsRate") || "1");
+  if (!Number.isFinite(ttsRate) || ttsRate < 0.5 || ttsRate > 1.5) ttsRate = 1;
+  let usVoice = null;
+  let curAudio = null;
+  let autoDictTimer = null;
+  let autoDictBtn = null;
+
+  function pickUsVoice() {{
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const usVoices = voices.filter((v) => /^en[-_]US$/i.test(v.lang || ""));
+    const prefer = ["Samantha", "Google US English", "Microsoft Aria", "Microsoft Jenny", "Alex", "Allison", "Ava", "Zoe", "Siri"];
+    for (const name of prefer) {{
+      const hit = usVoices.find((v) => (v.name || "").indexOf(name) !== -1);
+      if (hit) return hit;
+    }}
+    return usVoices[0] || voices.find((v) => /^en/i.test(v.lang || "")) || null;
+  }}
+
+  if ("speechSynthesis" in window) {{
+    usVoice = pickUsVoice();
+    window.speechSynthesis.onvoiceschanged = () => {{ usVoice = pickUsVoice(); }};
+  }}
+
+  const rateBtn = document.getElementById("ttsRateBtn");
+  if (rateBtn && document.querySelector(".tts-btn")) {{
+    rateBtn.style.display = "inline-block";
+    rateBtn.textContent = ttsRate < 0.9 ? "美音：慢速" : "美音：正常";
+  }}
+
+  window.toggleTtsRate = function (btn) {{
+    ttsRate = ttsRate < 0.9 ? 1.0 : 0.78;
+    try {{ localStorage.setItem("shiyuanskill::ttsRate", String(ttsRate)); }} catch (e) {{}}
+    btn.textContent = ttsRate < 0.9 ? "美音：慢速" : "美音：正常";
+  }};
+
+  function speakFallbackLocal(text, btn, onEnd) {{
+    if (!("speechSynthesis" in window)) {{
+      if (btn) btn.classList.remove("speaking");
+      if (typeof onEnd === "function") onEnd();
+      return;
+    }}
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = ttsRate;
+    const v = usVoice || pickUsVoice();
+    if (v) u.voice = v;
+    u.onend = u.onerror = () => {{
+      if (btn) btn.classList.remove("speaking");
+      if (typeof onEnd === "function") onEnd();
+    }};
+    window.speechSynthesis.speak(u);
+  }}
+
+  window.speakUS = function (text, btn, onEnd) {{
+    if (!text) return;
+    if (curAudio) {{ try {{ curAudio.pause(); }} catch (e) {{}} curAudio = null; }}
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    document.querySelectorAll(".tts-btn.speaking").forEach((b) => b.classList.remove("speaking"));
+    if (btn) btn.classList.add("speaking");
+
+    // 联网优先播有道真人美音（type=2），失败或离线自动无缝降级浏览器原生美音
+    try {{
+      const a = new Audio("https://dict.youdao.com/dictvoice?audio=" + encodeURIComponent(text) + "&type=2");
+      a.playbackRate = ttsRate;
+      curAudio = a;
+      let settled = false;
+      const finish = () => {{
+        if (settled) return;
+        settled = true;
+        if (curAudio === a) curAudio = null;
+        if (btn) btn.classList.remove("speaking");
+        if (typeof onEnd === "function") onEnd();
+      }};
+      const fallback = () => {{
+        if (settled) return;
+        settled = true;
+        if (curAudio === a) curAudio = null;
+        speakFallbackLocal(text, btn, onEnd);
+      }};
+      a.onended = finish;
+      a.onerror = fallback;
+      const p = a.play();
+      if (p && typeof p.catch === "function") p.catch(fallback);
+    }} catch (e) {{
+      speakFallbackLocal(text, btn, onEnd);
+    }}
+  }};
+
+  function stopAutoDictate() {{
+    if (autoDictTimer) {{ clearTimeout(autoDictTimer); autoDictTimer = null; }}
+    if (curAudio) {{ try {{ curAudio.pause(); }} catch (e) {{}} curAudio = null; }}
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    document.querySelectorAll("tr.tts-active").forEach((r) => r.classList.remove("tts-active"));
+    if (autoDictBtn) {{ autoDictBtn.textContent = "连续听写"; autoDictBtn = null; }}
+  }}
+
+  window.toggleAutoDictate = function (btn) {{
+    if (autoDictBtn === btn) {{ stopAutoDictate(); return; }}
+    stopAutoDictate();
+    const wrap = btn.closest(".fold-wrap");
+    if (!wrap) return;
+    const btns = Array.from(wrap.querySelectorAll(".tts-btn"));
+    if (!btns.length) return;
+    autoDictBtn = btn;
+    btn.textContent = "停止听写";
+    let idx = 0;
+    const runNext = () => {{
+      if (autoDictBtn !== btn || idx >= btns.length) {{ stopAutoDictate(); return; }}
+      const curBtn = btns[idx];
+      const tr = curBtn.closest("tr");
+      document.querySelectorAll("tr.tts-active").forEach((r) => r.classList.remove("tts-active"));
+      if (tr) {{ tr.classList.add("tts-active"); tr.scrollIntoView({{ block: "nearest", behavior: "smooth" }}); }}
+      const word = curBtn.dataset.speak;
+      window.speakUS(word, curBtn, () => {{
+        if (autoDictBtn !== btn) return;
+        autoDictTimer = setTimeout(() => {{
+          if (autoDictBtn !== btn) return;
+          window.speakUS(word, curBtn, () => {{
+            if (autoDictBtn !== btn) return;
+            idx += 1;
+            autoDictTimer = setTimeout(runNext, 2600);
+          }});
+        }}, 900);
+      }});
+    }};
+    runNext();
+  }};
+
   function nearestSection(el) {{
     let cur = el;
     while (cur && cur !== document.body) {{
@@ -1606,7 +1782,7 @@ hr {{ border: none; border-top: 1px solid var(--line); margin: 18px 0; }}
     }});
 
     lines.push("请根据上面这些情况帮我核对并更新学习记录。");
-    const payload = lines.join("\n");
+    const payload = lines.join("\\n");
 
     const doneTip = () => {{
       const old = btn.textContent;

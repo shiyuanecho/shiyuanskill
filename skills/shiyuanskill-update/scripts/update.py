@@ -31,7 +31,13 @@ from pathlib import Path
 
 REPO_SLUG = "shiyuanecho/shiyuanskill"
 BRANCH = "main"
-MANAGED_SKILLS = ("shiyuanskill", "study-material", "shiyuanskill-update")
+MANAGED_SKILLS = (
+    "shiyuanskill",
+    "study-material",
+    "study-worksheet",
+    "study-tool-builder",
+    "shiyuanskill-update",
+)
 REQUIRED_FILES = (
     ("shiyuanskill", "SKILL.md"),
     ("shiyuanskill", "version.json"),
@@ -480,7 +486,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
                 "message": (
                     f"{prefix}shiyuanskill 已通过 {source} 更新完成（v{local_v} -> v{new_v}）。"
                     f"{('更新内容：' + summary + '。') if summary else ''}"
-                    "孩子的学习区文件、错题记录和配置都原封不动，新开一次对话即可生效。"
+                    "学习者的学习区文件、错题记录和配置都原封不动，新开一次对话即可生效。"
                 ),
             },
             args.json,
@@ -498,7 +504,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
                     "errors": errors,
                     "message": (
                         "更新未完成：暂时无法从 GitHub 及备用镜像拉取新版本。"
-                        "你原来的旧版本和孩子的学习记录都没有受任何影响。"
+                        "你原来的旧版本和学习者的学习记录都没有受任何影响。"
                         "可以稍后再试，或拿到最新的 shiyuanskill.zip 后用离线压缩包更新。"
                     ),
                 },
@@ -536,7 +542,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
                     "install": info,
                     "message": (
                         f"替换文件时出现异常（{type(exc).__name__}），已自动回滚到原版本，"
-                        "旧版和孩子学习记录均未受损。"
+                        "旧版和学习者学习记录均未受损。"
                     ),
                 },
                 args.json,
@@ -557,7 +563,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
                     f"{prefix}shiyuanskill 已通过 {source} 更新完成（v{local_v} -> v{new_v}），"
                     f"已同步模块：{', '.join(updated_skills)}。"
                     f"{('更新内容：' + summary + '。') if summary else ''}"
-                    "孩子的学习区文件、错题记录和配置都原封不动，新开一次对话即可生效。"
+                    "学习者的学习区文件、错题记录和配置都原封不动，新开一次对话即可生效。"
                 ),
             },
             args.json,

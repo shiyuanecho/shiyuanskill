@@ -1,12 +1,13 @@
 {
-  "version": "1.5.0",
-  "updated_at": "2026-12-21",
-  "summary": "新增工具类子 Skill study-worksheet：支持将小学语文词语表、英语单词表、课后写字表一键生成可打印的 A4 语文字词练习单（田字格+多音字+组词）、英语四线三格默写单与同步生字描红字帖",
+  "version": "1.6.0",
+  "updated_at": "2026-12-22",
+  "summary": "全库统一学习者/陪同者口径；英语听写与单词默写单接入免费有道真人美音（离线自动兜底）；内置纯净版 8888 本地可视化学习工作台（支持 Mac/Windows 与一键启动）；新增工具开发子 Skill study-tool-builder（含自研与 GitHub 开源案例库）",
   "repo": "shiyuanecho/shiyuanskill",
   "skills": [
     "shiyuanskill",
     "study-material",
     "study-worksheet",
+    "study-tool-builder",
     "shiyuanskill-update"
   ]
 }

@@ -1,0 +1,2335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学习助理</title>
+<style>
+/* ========== 统一设计变量（Apple 淡灰桌面 + 纯白卡片） ========== */
+:root {
+  --bg: #f5f5f7;
+  --bg-card: #ffffff;
+  --bg-sidebar: #fbfbfd;
+  --bg-subtle: #f5f5f7;
+  --bg-hover: rgba(0, 0, 0, 0.04);
+  --text: #1d1d1f;
+  --text-2: #5a5a5f;
+  --text-3: #828288;
+  --accent: #0071e3;
+  --accent-soft: rgba(0, 113, 227, 0.09);
+  --green: #1e8e3e;
+  --green-soft: rgba(30, 142, 62, 0.1);
+  --amber: #b45309;
+  --amber-soft: rgba(180, 83, 9, 0.1);
+  --border: #e5e5ea;
+  --border-light: #f0f0f4;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --scrollbar: rgba(0, 0, 0, 0.16);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  --mono: "SF Mono", "Menlo", "Monaco", monospace;
+  --tr: .16s cubic-bezier(.25, .1, .25, 1);
+}
+
+[data-theme="dark"] {
+  --bg: #161618;
+  --bg-card: #1f2023;
+  --bg-sidebar: #1a1b1e;
+  --bg-subtle: #28292d;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --text: #f5f5f7;
+  --text-2: #a1a1a6;
+  --text-3: #6e6e73;
+  --accent: #2997ff;
+  --accent-soft: rgba(41, 151, 255, 0.15);
+  --green: #30d158;
+  --green-soft: rgba(48, 209, 88, 0.15);
+  --amber: #f59e0b;
+  --amber-soft: rgba(245, 158, 11, 0.15);
+  --border: #2e3035;
+  --border-light: #26272b;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  --scrollbar: rgba(255, 255, 255, 0.2);
+}
+
+/* ========== 基础 ========== */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  overflow: hidden;
+}
+h1, h2, h3, h4, p { margin: 0; }
+button { font-family: var(--font); cursor: pointer; }
+input, select { font-family: var(--font); }
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 99px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ========== 左侧边栏 ========== */
+#sidebar {
+  width: 196px;
+  flex-shrink: 0;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 10px 14px;
+  transition: width var(--tr), padding var(--tr);
+  user-select: none;
+  z-index: 30;
+}
+#sidebar.collapsed { width: 54px; padding: 16px 7px 14px; }
+
+.sb-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 16px; }
+.sb-title { font-size: 15px; font-weight: 660; letter-spacing: -.02em; color: var(--text); white-space: nowrap; }
+.sb-icon-btn {
+  width: 28px; height: 28px; border-radius: 7px; border: none;
+  background: transparent; color: var(--text-2);
+  display: flex; align-items: center; justify-content: center;
+  transition: background var(--tr), color var(--tr); flex-shrink: 0;
+}
+.sb-icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+#sidebar.collapsed .sb-title { display: none; }
+#sidebar.collapsed .sb-head { justify-content: center; padding: 0 0 16px; }
+
+.sb-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; }
+.nav-group-label {
+  font-size: 11px; font-weight: 600; color: var(--text-3);
+  padding: 10px 10px 4px; letter-spacing: .04em;
+}
+.nav-sep { height: 1px; background: var(--border); margin: 10px 8px 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  height: 34px; padding: 0 10px; border-radius: 8px; border: none;
+  background: transparent; color: var(--text-2);
+  font-size: 13.5px; font-weight: 520; text-align: left;
+  transition: background var(--tr), color var(--tr); white-space: nowrap;
+}
+.nav-item svg { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.75; }
+.nav-step-num {
+  width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 650; font-family: var(--mono);
+  background: var(--bg-subtle); color: var(--text-2); border: 1px solid var(--border);
+}
+.nav-item.active .nav-step-num {
+  background: var(--accent); color: #fff; border-color: var(--accent);
+}
+.nav-item:hover { background: var(--bg-hover); color: var(--text); }
+.nav-item.active { background: var(--bg-card); color: var(--text); font-weight: 620; box-shadow: var(--shadow); }
+.nav-label { flex: 1; }
+.nav-count { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+#sidebar.collapsed .nav-item { justify-content: center; padding: 0; }
+#sidebar.collapsed .nav-label, #sidebar.collapsed .nav-count, #sidebar.collapsed .nav-group-label { display: none; }
+
+.sb-foot { padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.profile-inline {
+  border: none; background: transparent; height: 28px; padding: 0 8px; border-radius: 7px;
+  color: var(--text); font-size: 13px; font-weight: 620;
+  display: inline-flex; align-items: center;
+  transition: background var(--tr); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.profile-inline:hover { background: var(--bg-hover); }
+#sidebar.collapsed .profile-inline { display: none; }
+
+.sb-tools { display: flex; align-items: center; gap: 2px; padding: 0 2px; }
+#sidebar.collapsed .sb-tools { flex-direction: column; gap: 4px; }
+.sb-tools .spacer { flex: 1; }
+#sidebar.collapsed .sb-tools .spacer { display: none; }
+.conn-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin: 0 6px; flex-shrink: 0; }
+.conn-dot.off { background: #ff3b30; }
+
+/* ========== 主工作区与统一卡片 ========== */
+#main { flex: 1; min-width: 0; display: flex; overflow: hidden; position: relative; }
+.module { display: none; flex: 1; min-width: 0; overflow-y: auto; }
+.module.active { display: flex; flex-direction: column; }
+
+.wrap { max-width: 1080px; width: 100%; margin: 0 auto; padding: 30px 32px 64px; }
+.page-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+.page-title { font-size: 26px; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
+.page-sub { font-size: 13px; color: var(--text-2); margin-top: 6px; }
+.page-head .spacer { flex: 1; }
+
+/* 统一的纯白卡片 */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 20px 22px;
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 16px;
+}
+.card-title { font-size: 15px; font-weight: 650; color: var(--text); }
+.card-meta { font-size: 12.5px; color: var(--text-2); }
+
+/* 统一控件 */
+.seg { display: inline-flex; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 9px; padding: 2px; gap: 2px; }
+.seg-btn {
+  border: none; background: transparent; padding: 5px 12px; border-radius: 7px;
+  font-size: 12.5px; font-weight: 520; color: var(--text-2);
+  transition: all var(--tr); white-space: nowrap;
+}
+.seg-btn.on { background: var(--bg-card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.07); font-weight: 600; }
+.seg-btn:disabled { opacity: .35; cursor: default; }
+
+.text-btn {
+  border: none; background: transparent; padding: 4px 8px; border-radius: 6px;
+  font-size: 12.5px; font-weight: 540; color: var(--accent);
+  transition: background var(--tr); white-space: nowrap;
+}
+.text-btn:hover { background: var(--accent-soft); }
+
+.ghost-btn {
+  height: 28px; padding: 0 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--bg-card);
+  color: var(--text-2); font-size: 12px; font-weight: 520;
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: all var(--tr); white-space: nowrap; text-decoration: none;
+}
+.ghost-btn:hover { color: var(--text); background: var(--bg-subtle); }
+
+.skill-btn {
+  border: 1px solid var(--border); background: var(--bg-subtle);
+  color: var(--text-2); border-radius: 7px; padding: 3px 9px;
+  font-size: 11.5px; font-family: var(--mono); font-weight: 520;
+  transition: all var(--tr); white-space: nowrap;
+}
+.skill-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+.field-input, .field-select {
+  height: 30px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg-card);
+  color: var(--text); font-size: 12.5px; outline: none;
+}
+.field-input:focus, .field-select:focus { border-color: var(--accent); }
+.field-input::placeholder { color: var(--text-3); }
+
+/* ========== 1. 今天（顶部进度条卡 + 整齐双栏白卡） ========== */
+.prog-strip-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-top: 12px;
+}
+.prog-mini {
+  background: var(--bg-subtle); border: 1px solid transparent; border-radius: 10px;
+  padding: 11px 13px; cursor: pointer; transition: all var(--tr);
+}
+.prog-mini:hover { border-color: var(--accent); background: var(--bg-card); }
+.prog-mini-top { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 580; color: var(--text); }
+.prog-mini-num { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+.prog-mini-dots { display: flex; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--text-3); }
+.pdot { display: inline-flex; align-items: center; gap: 3px; }
+.pdot i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); display: inline-block; }
+.pdot.done { color: var(--accent); font-weight: 560; }
+.pdot.done i { background: var(--accent); }
+.pdot.skip { color: var(--text-3); text-decoration: line-through; }
+
+.today-cols {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 16px; margin-top: 16px; align-items: start;
+}
+.today-col { display: flex; flex-direction: column; gap: 16px; }
+
+.plan-row {
+  display: grid; grid-template-columns: 106px minmax(0, 1fr);
+  gap: 4px 14px; align-items: start;
+  padding: 13px 0; border-bottom: 1px solid var(--border-light); font-size: 13.5px;
+}
+.plan-row:last-child { border-bottom: none; }
+.plan-row.past { opacity: .55; }
+.plan-day { grid-column: 1; grid-row: 1 / 3; font-size: 12.5px; color: var(--text-2); font-weight: 560; white-space: nowrap; }
+.plan-day.today { color: var(--accent); font-weight: 650; }
+.plan-task { grid-column: 2; grid-row: 1; color: var(--text); line-height: 1.65; }
+.plan-min { grid-column: 2; grid-row: 2; font-size: 12px; color: var(--text-3); }
+
+.due-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 9px 8px; margin: 0 -8px; border-radius: 8px; cursor: pointer;
+  border-bottom: 1px solid var(--border-light); transition: background var(--tr);
+}
+.due-row:last-child { border-bottom: none; }
+.due-row:hover { background: var(--bg-hover); }
+.due-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.due-sub { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.due-tag { font-size: 11.5px; color: var(--amber); font-weight: 560; white-space: nowrap; }
+
+.mini-list { display: flex; flex-direction: column; }
+.mini-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid var(--border-light); cursor: pointer;
+  transition: background var(--tr);
+}
+.mini-row:last-child { border-bottom: none; }
+.mini-row:hover .mc-title { color: var(--accent); }
+.mc-title { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 580; color: var(--text); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-meta { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.mc-badge {
+  font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap;
+  background: var(--accent-soft, rgba(0, 102, 204, .1)); color: var(--accent);
+}
+.mc-badge.handcard { background: rgba(30, 122, 82, .12); color: #1e7a52; }
+
+/* 首页：极简五步闭环流程图（非卡片风格） */
+.home-stage {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  max-width: 1120px; width: 100%; margin: 0 auto; padding: 36px 32px 64px;
+}
+.flow-wrap { margin-top: 28px; display: flex; flex-direction: column; gap: 22px; }
+.flow-track {
+  display: flex; align-items: stretch; justify-content: space-between; gap: 0;
+}
+.flow-node {
+  flex: 1; min-width: 0; padding: 20px 16px 18px;
+  border-radius: 12px; border: 1.5px solid var(--border);
+  background: var(--bg-card); cursor: pointer;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  transition: border-color var(--tr), transform var(--tr), background var(--tr);
+}
+.flow-node:hover {
+  border-color: var(--accent); background: #f7fbff; transform: translateY(-2px);
+}
+.flow-step-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; font-weight: 650; font-family: var(--mono);
+  color: var(--accent);
+}
+.flow-circle {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11.5px; font-weight: 700;
+}
+.flow-title { font-size: 16px; font-weight: 680; color: var(--text); letter-spacing: -.01em; }
+.flow-desc { font-size: 12.5px; color: var(--text-2); line-height: 1.55; flex: 1; }
+.flow-meta {
+  font-size: 11.5px; color: var(--text-3); padding-top: 8px;
+  border-top: 1px dashed var(--border); width: 100%;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.flow-node:hover .flow-meta { color: var(--accent); }
+.flow-arrow {
+  width: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--text-3);
+}
+.flow-return {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  padding-top: 10px; color: var(--text-3); font-size: 12px;
+}
+.flow-return::before {
+  content: ""; position: absolute; left: 8%; right: 8%; top: 0; height: 14px;
+  border-left: 1.5px dashed var(--border); border-right: 1.5px dashed var(--border);
+  border-bottom: 1.5px dashed var(--border); border-radius: 0 0 12px 12px;
+}
+.flow-return span {
+  position: relative; background: var(--bg); padding: 2px 12px; margin-top: 2px;
+  color: var(--text-2); font-size: 12px;
+}
+@media (max-width: 960px) {
+  .flow-track { flex-direction: column; gap: 0; }
+  .flow-arrow { width: 100%; height: 26px; transform: rotate(90deg); }
+  .flow-return::before { display: none; }
+}
+
+/* 五步闭环：顶部 Skill 切换 + 左侧目录 + 右侧直接预览 */
+.step-shell { display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden; }
+.step-top {
+  padding: 16px 24px 12px; border-bottom: 1px solid var(--border);
+  background: var(--bg-card); flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.step-top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.step-top-title { font-size: 20px; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
+.step-top-sub { font-size: 12.5px; color: var(--text-2); }
+.step-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.step-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 26px 48px; }
+.step-scroll-inner { max-width: 960px; margin: 0 auto; }
+
+.split-view { flex: 1; min-width: 0; min-height: 0; display: flex; overflow: hidden; }
+.split-side {
+  width: 268px; flex-shrink: 0; background: var(--bg-sidebar);
+  border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden;
+}
+.split-side-head {
+  padding: 11px 12px; border-bottom: 1px solid var(--border-light);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; color: var(--text-2); flex-shrink: 0;
+}
+.dir-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.dir-row {
+  padding: 9px 10px; border-radius: 8px; cursor: pointer;
+  transition: background var(--tr); display: flex; flex-direction: column; gap: 3px;
+}
+.dir-row:hover { background: var(--bg-hover); }
+.dir-row.on { background: var(--accent-soft); }
+.dir-row-title {
+  font-size: 13px; font-weight: 580; color: var(--text); line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.dir-row.on .dir-row-title { color: var(--accent); font-weight: 640; }
+.dir-row-meta { font-size: 11.5px; color: var(--text-3); display: flex; justify-content: space-between; gap: 6px; }
+
+.split-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-card); overflow: hidden; }
+.split-head {
+  height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0; background: var(--bg-card);
+}
+.split-head-title { font-size: 13.5px; font-weight: 620; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.split-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; overflow: hidden; }
+[data-theme="dark"] .split-stage { background: var(--bg-card); }
+
+/* shiyuanSkill 紧凑列表与分段切换 */
+.sk-ver {
+  font-size: 11.5px; font-family: var(--mono); color: var(--accent);
+  background: rgba(0, 102, 204, .09); padding: 2px 8px; border-radius: 999px; font-weight: 600;
+}
+.sk-list { display: flex; flex-direction: column; }
+.sk-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 13px 4px; border-bottom: 1px solid var(--border-light);
+  transition: background var(--tr);
+}
+.sk-row:last-child { border-bottom: none; }
+.sk-row:hover { background: var(--bg-hover); border-radius: 8px; padding-left: 10px; padding-right: 10px; margin: 0 -6px; }
+.sk-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sk-row-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sk-title { font-size: 14px; font-weight: 620; color: var(--text); }
+.sk-pill {
+  font-size: 11px; padding: 1px 7px; border-radius: 999px; font-weight: 600;
+  background: rgba(0, 102, 204, .12); color: var(--accent); white-space: nowrap;
+}
+.sk-pill.meta { background: rgba(180, 83, 9, .12); color: var(--amber, #b45309); }
+.sk-desc { font-size: 12.5px; color: var(--text-2); line-height: 1.55; }
+.sk-row-acts { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+/* ========== 2. 学习（课次三态进度 + 全部卡片 + 掌握情况） ========== */
+.thin-track { height: 5px; border-radius: 99px; background: var(--bg-subtle); overflow: hidden; margin-top: 10px; }
+.thin-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width .25s; }
+
+.lesson-item {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 10px 14px; align-items: center;
+  padding: 16px 0; border-bottom: 1px solid var(--border-light);
+}
+.lesson-item:last-child { border-bottom: none; }
+.l-num { grid-column: 1; grid-row: 1 / 3; align-self: start; margin-top: 3px; font-family: var(--mono); font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.l-info { grid-column: 2; grid-row: 1; min-width: 0; }
+.l-name { font-size: 15px; font-weight: 620; color: var(--text); }
+.l-page { font-size: 12.5px; color: var(--text-3); font-weight: 400; margin-left: 8px; }
+.l-topic { font-size: 12.5px; color: var(--text-2); margin-top: 3px; }
+.lesson-item > .skill-btn { grid-column: 3; grid-row: 1; }
+.lesson-item > .steps-group { grid-column: 2; grid-row: 2; }
+.lesson-item > .l-links { grid-column: 3; grid-row: 2; justify-content: flex-end; }
+
+/* 三态进度胶囊（预习 · 学课 · 练习） */
+.steps-group { display: inline-flex; align-items: center; gap: 7px; }
+.step-chip {
+  height: 30px; padding: 0 12px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--bg-card);
+  color: var(--text-2); font-size: 12.5px; font-weight: 520;
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: all var(--tr); white-space: nowrap;
+}
+.step-chip:hover { border-color: var(--accent); color: var(--text); }
+.step-chip.done {
+  background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600;
+}
+.step-chip.skip {
+  background: var(--bg-subtle); border-color: transparent; color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.l-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.l-card-link {
+  border: 1px solid var(--border); background: var(--bg-card); color: var(--accent);
+  border-radius: 6px; padding: 4px 9px; font-size: 12px; font-weight: 540;
+  white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
+}
+.l-card-link:hover { background: var(--accent-soft); border-color: transparent; }
+.l-card-link:hover { background: var(--accent-soft); }
+
+.cards-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.out-card {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 15px 17px; box-shadow: var(--shadow); cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px; transition: all var(--tr);
+}
+.out-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.oc-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-2); }
+.oc-title { font-size: 15px; font-weight: 640; color: var(--text); line-height: 1.4; }
+.oc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border-light); font-size: 11.5px; color: var(--text-3); }
+
+.filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.chip-btn {
+  height: 28px; padding: 0 12px; border-radius: 99px;
+  border: 1px solid var(--border); background: var(--bg-card);
+  color: var(--text-2); font-size: 12.5px; font-weight: 520;
+  transition: all var(--tr); white-space: nowrap;
+}
+.chip-btn.on { background: var(--text); border-color: var(--text); color: var(--bg-card); }
+
+/* 全局沉浸阅读（原地打开，不切换左侧菜单） */
+#globalReader {
+  display: none; flex-direction: column;
+  position: absolute; inset: 0; z-index: 40;
+  background: var(--bg); overflow: hidden;
+}
+#globalReader.active { display: flex; }
+.reader-bar {
+  height: 48px; padding: 0 20px; border-bottom: 1px solid var(--border);
+  background: var(--bg-card); display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+}
+.reader-title { font-size: 14px; font-weight: 620; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader-canvas { flex: 1; min-height: 0; padding: 16px 24px; display: flex; justify-content: center; overflow: hidden; }
+.reader-paper {
+  width: 100%; max-width: 960px; height: 100%; background: #fff;
+  border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+  overflow: hidden; display: flex; flex-direction: column;
+}
+[data-theme="dark"] .reader-paper { background: var(--bg-card); }
+.stage-frame { width: 100%; height: 100%; border: 0; flex: 1; background: #fff; }
+
+/* ========== 3. 错题 ========== */
+.mistake-list { display: flex; flex-direction: column; gap: 12px; }
+.mk-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--text-2); margin-bottom: 12px; }
+.mk-q { font-size: 17px; font-weight: 650; color: var(--text); line-height: 1.6; margin-bottom: 16px; }
+.mk-kv { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
+.mk-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; }
+.mk-k { color: var(--text-2); font-weight: 600; }
+.mk-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-light); font-size: 12px; color: var(--text-2);
+}
+
+/* ========== 4. 原件（Finder 一体分栏） ========== */
+#mod-originals { flex-direction: row; overflow: hidden; }
+.finder-side {
+  width: 248px; flex-shrink: 0; background: var(--bg-sidebar);
+  border-right: 1px solid var(--border); display: flex; flex-direction: column;
+}
+.finder-search { padding: 12px 10px 8px; display: flex; gap: 6px; }
+.finder-tree { flex: 1; overflow-y: auto; padding: 0 8px 16px; }
+.tnode {
+  display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 0;
+  border-radius: 7px; cursor: pointer; font-size: 13.5px; color: var(--text);
+}
+.tnode:hover { background: var(--bg-hover); }
+.tnode.on { background: var(--accent-soft); color: var(--accent); font-weight: 560; }
+.twist { width: 14px; flex-shrink: 0; text-align: center; font-size: 9px; color: var(--text-3); }
+.tname { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thit-dir { font-size: 11px; color: var(--text-3); margin-left: 6px; }
+
+.finder-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-card); }
+.finder-tabs { height: 40px; padding: 0 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 4px; overflow-x: auto; flex-shrink: 0; }
+.ftab { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.ftab:hover { background: var(--bg-hover); }
+.ftab.on { background: var(--bg-subtle); color: var(--text); font-weight: 580; }
+.ftab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftab-x { border: none; background: transparent; color: var(--text-3); font-size: 14px; padding: 0; }
+.finder-head { height: 42px; padding: 0 18px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.finder-head-title { font-size: 13px; font-weight: 580; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+.stage-center { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 20px; }
+.stage-img { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: var(--shadow); cursor: zoom-in; }
+.stage-video { max-width: 100%; max-height: 100%; border-radius: 8px; }
+.text-view { flex: 1; margin: 0; padding: 20px 24px; overflow: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.75; white-space: pre-wrap; }
+.pdf-scroll { flex: 1; overflow-y: auto; padding: 18px; background: var(--bg-subtle); }
+.pdf-page { position: relative; max-width: 820px; margin: 0 auto 14px; background: #fff; border-radius: 6px; box-shadow: var(--shadow); overflow: hidden; }
+.pdf-page canvas { display: block; width: 100%; height: auto; }
+.pdf-num { position: absolute; right: 10px; bottom: 8px; font-size: 10.5px; background: rgba(0,0,0,.5); color: #fff; padding: 1px 7px; border-radius: 99px; }
+
+.empty { padding: 36px 16px; text-align: center; color: var(--text-3); font-size: 13px; line-height: 1.8; }
+.empty b { display: block; color: var(--text-2); font-weight: 600; margin-bottom: 4px; }
+
+/* ========== 步骤状态小浮层（已完成 / 跳过不做 / 重置未做） ========== */
+#stepMenu {
+  position: fixed; display: none; flex-direction: column; gap: 2px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 5px; box-shadow: var(--shadow-pop); z-index: 500; min-width: 132px;
+}
+#stepMenu.open { display: flex; }
+.sm-opt {
+  border: none; background: transparent; padding: 7px 10px; border-radius: 7px;
+  font-size: 12.5px; color: var(--text); text-align: left;
+  display: flex; align-items: center; gap: 7px; transition: background var(--tr);
+}
+.sm-opt:hover { background: var(--bg-hover); }
+.sm-opt.cur { font-weight: 620; color: var(--accent); background: var(--accent-soft); }
+
+/* ========== 侧滑抽屉 ========== */
+.drawer-mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.24); display: none; justify-content: flex-end; z-index: 200; }
+.drawer-mask.open { display: flex; }
+.drawer { width: min(680px, 92vw); height: 100%; background: var(--bg-card); border-left: 1px solid var(--border); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; }
+.drawer.narrow { width: min(440px, 92vw); }
+.drawer-head { height: 50px; padding: 0 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.drawer-head h3 { font-size: 15px; font-weight: 620; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+
+.kv-sec { padding: 16px 20px; border-bottom: 1px solid var(--border-light); }
+.kv-sec:last-child { border-bottom: none; }
+.kv-sec h4 { font-size: 12px; font-weight: 600; color: var(--text-3); margin-bottom: 8px; }
+.kv-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; padding: 5px 0; font-size: 13px; }
+.kv-k { color: var(--text-2); }
+
+/* Toast */
+#toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(8px);
+  background: rgba(29, 29, 31, 0.92); color: #fff; font-size: 12.5px; padding: 8px 16px;
+  border-radius: 99px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 600;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#toast.err { background: #d93025; }
+
+@media (max-width: 920px) {
+  .today-cols { grid-template-columns: 1fr; }
+  .sk-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .sk-row-acts { width: 100%; justify-content: flex-start; }
+  .lesson-item { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+  .l-num { grid-column: 1; grid-row: 1 / 5; }
+  .l-info { grid-column: 2; grid-row: 1; }
+  .lesson-item > .skill-btn { grid-column: 2; grid-row: 2; justify-self: start; }
+  .lesson-item > .steps-group { grid-column: 2; grid-row: 3; }
+  .lesson-item > .l-links { grid-column: 2; grid-row: 4; justify-content: flex-start; }
+  .finder-side { width: 196px; }
+  .wrap { padding: 20px 16px 48px; }
+}
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <div class="sb-head">
+    <span class="sb-title">学习助理</span>
+    <button class="sb-icon-btn" id="sbToggle" title="收起或展开侧栏 (⌘B)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+        <rect x="3" y="4" width="18" height="16" rx="2.5"></rect><path d="M9 4v16"></path>
+      </svg>
+    </button>
+  </div>
+
+  <nav class="sb-nav" id="sbNav">
+    <button class="nav-item active" data-module="home" title="首页 (⌘1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path></svg>
+      <span class="nav-label">首页</span>
+    </button>
+
+    <div class="nav-group-label">学习闭环</div>
+    <button class="nav-item" data-module="step1" title="1 诊断 (⌘2)">
+      <span class="nav-step-num">1</span>
+      <span class="nav-label">诊断</span>
+      <span class="nav-count" id="navStep1Count"></span>
+    </button>
+    <button class="nav-item" data-module="step2" title="2 预习与学课 (⌘3)">
+      <span class="nav-step-num">2</span>
+      <span class="nav-label">预习与学课</span>
+      <span class="nav-count" id="navStep2Count"></span>
+    </button>
+    <button class="nav-item" data-module="step3" title="3 错题辅导 (⌘4)">
+      <span class="nav-step-num">3</span>
+      <span class="nav-label">错题辅导</span>
+      <span class="nav-count" id="navStep3Count"></span>
+    </button>
+    <button class="nav-item" data-module="step4" title="4 巩固与复测 (⌘5)">
+      <span class="nav-step-num">4</span>
+      <span class="nav-label">巩固与复测</span>
+      <span class="nav-count" id="navStep4Count"></span>
+    </button>
+    <button class="nav-item" data-module="step5" title="5 复盘与沉淀 (⌘6)">
+      <span class="nav-step-num">5</span>
+      <span class="nav-label">复盘与沉淀</span>
+      <span class="nav-count" id="navStep5Count"></span>
+    </button>
+
+    <div class="nav-sep"></div>
+    <div class="nav-group-label">配套</div>
+    <button class="nav-item" data-module="skills" title="shiyuanSkill (⌘7)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+      <span class="nav-label">shiyuanSkill</span>
+      <span class="nav-count" id="navSkillCount"></span>
+    </button>
+    <button class="nav-item" data-module="originals" title="原件 (⌘8)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+      <span class="nav-label">原件</span>
+      <span class="nav-count" id="navOrigCount"></span>
+    </button>
+  </nav>
+
+  <div class="sb-foot">
+    <div class="sb-tools">
+      <button class="profile-inline" id="stuProfileBtn" title="查看学习档案"><span id="sbProfileName">拾元</span></button>
+      <div class="spacer"></div>
+      <button class="sb-icon-btn" id="refreshBtn" title="刷新">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg>
+      </button>
+      <button class="sb-icon-btn" id="openDirBtn" title="打开学习区文件夹">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+      </button>
+    </div>
+  </div>
+</aside>
+
+<main id="main">
+  <!-- ===== 首页（学习五步闭环流程图） ===== -->
+  <section class="module active" id="mod-home">
+    <div class="home-stage">
+      <div class="page-head" style="margin-bottom:8px">
+        <div>
+          <h1 class="page-title">学习五步闭环</h1>
+          <div class="page-sub" id="hmSub">点击任意一步进入对应工作区</div>
+        </div>
+      </div>
+      <div class="flow-wrap" id="hmFlow"></div>
+    </div>
+  </section>
+
+  <!-- ===== 第 1 步：诊断 ===== -->
+  <section class="module" id="mod-step1" style="overflow:hidden">
+    <div class="step-shell">
+      <div class="step-top">
+        <div class="step-top-row">
+          <div>
+            <span class="step-top-title">1 诊断</span>
+            <span class="step-top-sub" id="s1Sub" style="margin-left:10px">点击对应 Skill 切换查看产出目录与内容</span>
+          </div>
+        </div>
+        <div class="seg" id="s1Seg" style="flex-wrap:wrap;align-self:flex-start"></div>
+      </div>
+      <div class="step-body" id="s1Body"></div>
+    </div>
+  </section>
+
+  <!-- ===== 第 2 步：预习与学课 ===== -->
+  <section class="module" id="mod-step2" style="overflow:hidden">
+    <div class="step-shell">
+      <div class="step-top">
+        <div class="step-top-row">
+          <div>
+            <span class="step-top-title">2 预习与学课</span>
+            <span class="step-top-sub" id="s2Sub" style="margin-left:10px">点击对应 Skill 切换查看产出目录与课次进度</span>
+          </div>
+        </div>
+        <div class="seg" id="s2Seg" style="flex-wrap:wrap;align-self:flex-start"></div>
+      </div>
+      <div class="step-body" id="s2Body"></div>
+    </div>
+  </section>
+
+  <!-- ===== 第 3 步：错题辅导 ===== -->
+  <section class="module" id="mod-step3" style="overflow:hidden">
+    <div class="step-shell">
+      <div class="step-top">
+        <div class="step-top-row">
+          <div>
+            <span class="step-top-title">3 错题辅导</span>
+            <span class="step-top-sub" id="s3Sub" style="margin-left:10px">学习者和陪同者互相配合，按 Skill 查看辅导手卡与错题台账</span>
+          </div>
+        </div>
+        <div class="seg" id="s3Seg" style="flex-wrap:wrap;align-self:flex-start"></div>
+      </div>
+      <div class="step-body" id="s3Body"></div>
+    </div>
+  </section>
+
+  <!-- ===== 第 4 步：巩固与复测 ===== -->
+  <section class="module" id="mod-step4" style="overflow:hidden">
+    <div class="step-shell">
+      <div class="step-top">
+        <div class="step-top-row">
+          <div>
+            <span class="step-top-title">4 巩固与复测</span>
+            <span class="step-top-sub" id="s4Sub" style="margin-left:10px">按 Skill 查看巩固练习卷、听写单、字帖与待复测清单</span>
+          </div>
+        </div>
+        <div class="seg" id="s4Seg" style="flex-wrap:wrap;align-self:flex-start"></div>
+      </div>
+      <div class="step-body" id="s4Body"></div>
+    </div>
+  </section>
+
+  <!-- ===== 第 5 步：复盘与沉淀 ===== -->
+  <section class="module" id="mod-step5" style="overflow:hidden">
+    <div class="step-shell">
+      <div class="step-top">
+        <div class="step-top-row">
+          <div>
+            <span class="step-top-title">5 复盘与沉淀</span>
+            <span class="step-top-sub" id="s5Sub" style="margin-left:10px">按 Skill 查看短期规划、易错自查清单与陪同者校验</span>
+          </div>
+        </div>
+        <div class="seg" id="s5Seg" style="flex-wrap:wrap;align-self:flex-start"></div>
+      </div>
+      <div class="step-body" id="s5Body"></div>
+    </div>
+  </section>
+
+  <!-- ===== 配套 1：shiyuanSkill ===== -->
+  <section class="module" id="mod-skills">
+    <div class="wrap" style="max-width:960px">
+      <div class="page-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <h1 class="page-title">shiyuanSkill</h1>
+            <span class="sk-ver" id="skVer" style="display:none"></span>
+          </div>
+          <div class="page-sub" id="skSub">点击右侧复制口令到你的智能体</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="seg" id="skSeg" style="flex-wrap:wrap"></div>
+      </div>
+      <div id="skBody"></div>
+    </div>
+  </section>
+
+  <!-- ===== 配套 2：原件 ===== -->
+  <section class="module" id="mod-originals">
+    <aside class="finder-side">
+      <div class="finder-search">
+        <input class="field-input" id="srSearch" placeholder="搜索原件…" style="flex:1;min-width:0">
+        <button class="sb-icon-btn" id="srRefresh" title="刷新目录">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg>
+        </button>
+      </div>
+      <div class="finder-tree" id="srTree"></div>
+    </aside>
+    <div class="finder-main" id="srStagePanel">
+      <div class="finder-tabs" id="srTabs"><span style="font-size:12px;color:var(--text-3)">左侧选择原件文件</span></div>
+      <div class="finder-head">
+        <span class="finder-head-title" id="srStageTitle">预览</span>
+        <div id="srActs" style="display:flex;gap:6px"></div>
+        <button class="ghost-btn" id="srRevealOrig">在访达打开</button>
+      </div>
+      <div class="finder-stage" id="srStage">
+        <div class="empty"><b>只读原件库</b>左侧点开课本、试卷或错题原图，即可在这里直接预览。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 全局原地阅读器（不切侧栏模块，直接返回当前步骤） ===== -->
+  <div id="globalReader">
+    <div class="reader-bar">
+      <button class="ghost-btn" id="lrBack">← 返回</button>
+      <div class="reader-title" id="lrTitle">阅读</div>
+      <div class="seg" id="lrModes">
+        <button class="seg-btn" data-mode="html">HTML</button>
+        <button class="seg-btn" data-mode="md">文稿</button>
+        <button class="seg-btn" data-mode="pdf">PDF</button>
+      </div>
+      <div id="lrActs" style="display:flex;gap:6px;align-items:center"></div>
+    </div>
+    <div class="reader-canvas" id="lrStageWrap">
+      <div class="reader-paper" id="lrStage"></div>
+    </div>
+  </div>
+</main>
+
+<!-- 步骤状态选择小浮层 -->
+<div id="stepMenu">
+  <button class="sm-opt" data-st="done">✓ 标为已完成</button>
+  <button class="sm-opt" data-st="skip">— 标记为不做</button>
+  <button class="sm-opt" data-st="todo">○ 恢复为未做</button>
+</div>
+
+<!-- 侧滑抽屉 -->
+<div class="drawer-mask" id="drawerMask">
+  <div class="drawer" id="drawerBox">
+    <div class="drawer-head">
+      <h3 id="drawerTitle">详情</h3>
+      <div id="drawerActs" style="display:flex;gap:6px"></div>
+      <button class="text-btn" id="drawerClose">完成</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/vendor/marked.min.js"></script>
+<script>
+"use strict";
+
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+));
+
+function toast(msg, isErr) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.className = ''; }, isErr ? 3200 : 2000);
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, opts ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts),
+  } : undefined);
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = { ok: false, error: '返回解析失败' }; }
+  if (!res.ok || data.ok === false) throw new Error(data.error || ('请求失败 ' + res.status));
+  return data;
+}
+
+function fmtDate(ms) {
+  if (!ms) return '';
+  const d = new Date(ms);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/* ---------- 全局状态 ---------- */
+const state = {
+  module: 'home',
+  dashboard: null,
+  map: null,
+  outputs: [],
+  buckets: [],
+  subjects: [],
+  ledger: null,
+  loaded: false,
+  reader: { active: false, activeId: '', mode: '' },
+  step1: { view: 'diag_full', selectedId: '', mode: '', tierFilter: '' },
+  step2: { view: 'preview', selectedId: '', mode: '', tbIdx: 0 },
+  step3: { view: 'tutor', selectedId: '', mode: '', scope: 'active', errFilter: '', q: '' },
+  step4: { view: 'drill', selectedId: '', mode: '' },
+  step5: { view: 'plan', selectedId: '', mode: '' },
+  skills: { tab: '', data: null },
+  orig: { tabs: [], activeRel: '', q: '', treeCache: {}, expanded: new Set(), booted: false },
+};
+
+/* ---------- 白话映射 & 文本清洗 & 智能下一步 ---------- */
+const TIER_TEXT = { '见过': '刚了解', '会做': '原题会做', '会变': '换题也会', '讲得出': '能讲明白' };
+function tierLabel(raw) {
+  if (!raw) return '';
+  for (const [k, v] of Object.entries(TIER_TEXT)) { if (raw.includes(k)) return v; }
+  return raw;
+}
+function dueText(status, days, dateStr) {
+  if (status === 'overdue') return '已逾期 ' + Math.abs(days) + ' 天';
+  if (status === 'today') return '今天复习';
+  if (status === 'soon') return days + ' 天后复习';
+  return dateStr || '';
+}
+// 界面展示层平滑过滤原始记录里的第三人称身份词
+function cleanDisplay(s) {
+  return String(s || '')
+    .replace(/孩子主动写/g, '当时写')
+    .replace(/孩子写/g, '当时写')
+    .replace(/孩子/g, '作答时')
+    .replace(/家长未报/g, '口头表述待补')
+    .replace(/家长/g, '');
+}
+
+function nextSkillAction(steps) {
+  const p = (steps && steps.preview) || {};
+  const l = (steps && steps.learn) || {};
+  const d = (steps && steps.drill) || {};
+  if (d.done) return { label: '巩固复习', prompt: '巩固复习' };
+  if (l.done) {
+    if (!d.skipped) return { label: '练习', prompt: '出几道练习题巩固' };
+    return { label: '测一测', prompt: '测一测掌握情况' };
+  }
+  if (p.done) {
+    if (!l.skipped) return { label: '学课', prompt: '帮我学透这一课' };
+    if (!d.skipped) return { label: '练习', prompt: '出几道练习题' };
+    return { label: '测一测', prompt: '测一测掌握情况' };
+  }
+  if (!p.skipped) return { label: '预习', prompt: '帮我预习' };
+  if (!l.skipped) return { label: '学课', prompt: '帮我学透这一课' };
+  if (!d.skipped) return { label: '练习', prompt: '出几道练习题' };
+  return { label: '复习', prompt: '复习一下' };
+}
+
+function copySkillPrompt(text) {
+  const raw = (text || '').trim();
+  const cmd = raw.startsWith('$') ? raw : ('$shiyuanskill ' + raw);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cmd).then(() => toast('已复制口令：' + cmd)).catch(() => toast('口令：' + cmd));
+  } else { toast('口令：' + cmd); }
+}
+
+/* ---------- 捕获阶段拦截复制按钮，绝不跳转 ---------- */
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-copy-skill]');
+  if (btn) {
+    e.preventDefault();
+    e.stopPropagation();
+    copySkillPrompt(btn.dataset.copySkill);
+  }
+}, true);
+
+/* ---------- 步骤三态浮层菜单 ---------- */
+let stepMenuCtx = null;
+function openStepMenu(btn, ctx) {
+  stepMenuCtx = ctx;
+  const menu = $('#stepMenu');
+  $$('.sm-opt', menu).forEach((o) => o.classList.toggle('cur', o.dataset.st === ctx.curStatus));
+  const r = btn.getBoundingClientRect();
+  menu.classList.add('open');
+  const top = Math.min(r.bottom + 6, window.innerHeight - 130);
+  const left = Math.min(r.left, window.innerWidth - 150);
+  menu.style.top = top + 'px';
+  menu.style.left = left + 'px';
+}
+function closeStepMenu() {
+  $('#stepMenu').classList.remove('open');
+  stepMenuCtx = null;
+}
+document.addEventListener('click', (e) => {
+  if (!$('#stepMenu').classList.contains('open')) return;
+  if (!e.target.closest('#stepMenu') && !e.target.closest('[data-step-btn]')) closeStepMenu();
+});
+$('#stepMenu').addEventListener('click', async (e) => {
+  const opt = e.target.closest('.sm-opt');
+  if (!opt || !stepMenuCtx) return;
+  const { lesson, step, page } = stepMenuCtx;
+  const status = opt.dataset.st;
+  closeStepMenu();
+  try {
+    await api('/api/study/lesson-step', { lesson, step, status, subject: '数学', page: page || '' });
+    const labelMap = { done: '已完成', skip: '不做', todo: '未做' };
+    toast('已更新为「' + labelMap[status] + '」');
+    await ensureStudyData(true);
+    renderCurrentModule();
+  } catch (err) { toast('更新失败：' + err.message, true); }
+});
+
+/* ---------- 侧边栏与路由 ---------- */
+function initShell() {
+  document.documentElement.removeAttribute('data-theme');
+  try { localStorage.removeItem('aistudy-theme'); } catch (e) {}
+  if (localStorage.getItem('aistudy-sb-collapsed') === '1') $('#sidebar').classList.add('collapsed');
+  const toggleSb = () => {
+    const c = $('#sidebar').classList.toggle('collapsed');
+    localStorage.setItem('aistudy-sb-collapsed', c ? '1' : '0');
+  };
+  $('#sbToggle').addEventListener('click', toggleSb);
+  $('#openDirBtn').addEventListener('click', () => revealPath(''));
+  $('#refreshBtn').addEventListener('click', async () => {
+    state.loaded = false;
+    state.skills.data = null;
+    await setModule(state.module);
+    toast('已刷新');
+  });
+  $('#stuProfileBtn').addEventListener('click', openProfileDrawer);
+
+  document.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey)) return;
+    if (e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSb(); return; }
+    const m = {
+      '1': 'home', '2': 'step1', '3': 'step2', '4': 'step3',
+      '5': 'step4', '6': 'step5', '7': 'skills', '8': 'originals',
+    };
+    if (m[e.key]) { e.preventDefault(); setModule(m[e.key]); }
+  });
+}
+
+const MODS = ['home', 'step1', 'step2', 'step3', 'step4', 'step5', 'skills', 'originals'];
+async function setModule(name) {
+  if (!MODS.includes(name)) name = 'home';
+  closeCardReader();
+  state.module = name;
+  $$('#sbNav .nav-item').forEach((b) => b.classList.toggle('active', b.dataset.module === name));
+  $$('.module').forEach((m) => m.classList.toggle('active', m.id === 'mod-' + name));
+  location.hash = name;
+  if (name === 'skills') { await loadSkills(); return; }
+  if (name === 'originals') { await loadOriginals(); return; }
+  await ensureStudyData(false);
+  renderCurrentModule();
+}
+function renderCurrentModule() {
+  if (state.module === 'home') renderHome();
+  else if (state.module === 'step1') renderStep1();
+  else if (state.module === 'step2') renderStep2();
+  else if (state.module === 'step3') renderStep3();
+  else if (state.module === 'step4') renderStep4();
+  else if (state.module === 'step5') renderStep5();
+}
+$('#sbNav').addEventListener('click', (e) => {
+  const b = e.target.closest('.nav-item');
+  if (b) setModule(b.dataset.module);
+});
+
+function splitOutputsByStep(outputs) {
+  const s1 = [], s2 = [], s3 = [], s4 = [], s5 = [];
+  (outputs || []).forEach((o) => {
+    const f = o.folder || '';
+    const b = o.bucket || '';
+    if (f === '诊断报告' || f === '试卷分析' || b === '诊断报告' || b === '试卷与避坑') s1.push(o);
+    else if (f === '预习卡' || f === '学课记录' || b === '预习卡' || b === '学课与复习') s2.push(o);
+    else if (f === '辅导手卡' || f === '实操简报' || b === '辅导简报') s3.push(o);
+    else if (f === '练习记录' || b === '练习与听写') s4.push(o);
+    else if (f === '规划' || b === '规划') s5.push(o);
+    else s2.push(o);
+  });
+  return { s1, s2, s3, s4, s5 };
+}
+
+function updateSidebarMeta(d) {
+  const c = (d && d.counts) || {};
+  const byStep = splitOutputsByStep(state.outputs);
+  const dues = (d && d.reviewsDue) || [];
+  const ckActive = (d && d.checklist && d.checklist.active) || [];
+  const pendingMistakes = (state.ledger && state.ledger.stats && state.ledger.stats.pending) || c.pendingLedger || 0;
+
+  $('#navStep1Count').textContent = byStep.s1.length ? String(byStep.s1.length) : '';
+  $('#navStep2Count').textContent = byStep.s2.length ? String(byStep.s2.length) : '';
+  $('#navStep3Count').textContent = pendingMistakes ? String(pendingMistakes) : '';
+  $('#navStep4Count').textContent = dues.length ? String(dues.length) : '';
+  $('#navStep5Count').textContent = ckActive.length ? String(ckActive.length) : '';
+  $('#navOrigCount').textContent = c.originals ? String(c.originals) : '';
+
+  const basic = (d && d.student && d.student.basic) || {};
+  const rawName = (basic['称呼'] || basic['姓名'] || '').trim();
+  const stuName = (rawName && !rawName.includes('待确认')) ? rawName : '拾元';
+  $('#sbProfileName').textContent = stuName;
+}
+
+async function ensureStudyData(force) {
+  if (state.loaded && !force) return;
+  try {
+    const [d, m, o, l, sk] = await Promise.all([
+      api('/api/study/dashboard'),
+      api('/api/study/map'),
+      api('/api/study/outputs'),
+      api('/api/study/ledger'),
+      api('/api/study/skills'),
+    ]);
+    state.dashboard = d;
+    state.map = m;
+    state.outputs = o.outputs || [];
+    state.buckets = o.buckets || [];
+    state.subjects = o.subjects || [];
+    state.ledger = l;
+    state.skills.data = sk;
+    const totalSkills = (sk.groups || []).reduce((acc, g) => acc + (g.items || []).length, 0);
+    $('#navSkillCount').textContent = totalSkills ? String(totalSkills) : '';
+    state.loaded = true;
+    updateSidebarMeta(d);
+  } catch (e) {
+    toast('数据加载失败：' + e.message, true);
+  }
+}
+
+function renderStepSkillsBar(stepId, containerSel) {
+  const el = $(containerSel);
+  if (!el) return;
+  const sk = state.skills.data;
+  const items = [];
+  ((sk && sk.groups) || []).forEach((g) => {
+    (g.items || []).forEach((it) => {
+      if ((it.steps || []).includes(stepId)) items.push(it);
+    });
+  });
+  if (!items.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="step-skills-bar">' +
+    '<div class="step-skills-head"><span class="step-skills-label">本步对应 Skill · 点击按钮复制口令到你的智能体</span></div>' +
+    '<div class="step-skills-btns">' + items.map((it) => {
+      const prefix = (it.cmd || '').split(' ')[0] || '$shiyuanskill';
+      return '<button class="step-skill-btn" data-copy-skill="' + esc(it.cmd) + '" title="' + esc(it.desc + '（点击复制：' + it.cmd + '）') + '">' +
+        '<span>' + esc(it.title) + '</span>' +
+        '<span class="ss-cmd">' + esc(prefix) + '</span>' +
+      '</button>';
+    }).join('') + '</div>' +
+  '</div>';
+}
+
+/* ---------- 通用预览引擎 ---------- */
+let pdfLib = null, pdfDoc = null, pdfObserver = null;
+function ensurePdfjs() {
+  if (pdfLib) return Promise.resolve(pdfLib);
+  return import('/vendor/pdfjs/pdf.min.mjs').then((mod) => {
+    mod.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+    pdfLib = mod;
+    return mod;
+  });
+}
+function cleanupPdf() {
+  if (pdfObserver) { pdfObserver.disconnect(); pdfObserver = null; }
+  if (pdfDoc) { try { pdfDoc.destroy(); } catch (e) {} pdfDoc = null; }
+}
+async function renderPdfInto(stage, url) {
+  const scroll = document.createElement('div');
+  scroll.className = 'pdf-scroll';
+  scroll.innerHTML = '<div class="empty">正在打开 PDF…</div>';
+  stage.appendChild(scroll);
+  try {
+    const pdfjs = await ensurePdfjs();
+    if (!stage.isConnected) return;
+    pdfDoc = await pdfjs.getDocument({ url, cMapUrl: '/vendor/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/vendor/pdfjs/standard_fonts/' }).promise;
+    if (!stage.isConnected) return;
+    const first = await pdfDoc.getPage(1);
+    const vp = first.getViewport({ scale: 1 });
+    const ratio = vp.height / vp.width;
+    scroll.innerHTML = '';
+    const boxes = [];
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      const box = document.createElement('div');
+      box.className = 'pdf-page'; box.dataset.page = String(i);
+      box.style.paddingTop = (ratio * 100) + '%';
+      box.innerHTML = '<span class="pdf-num">' + i + ' / ' + pdfDoc.numPages + '</span>';
+      scroll.appendChild(box); boxes.push(box);
+    }
+    pdfObserver = new IntersectionObserver((entries) => {
+      entries.forEach((en) => { if (en.isIntersecting) renderPdfPage(en.target); });
+    }, { root: scroll, rootMargin: '700px 0px' });
+    boxes.forEach((b) => pdfObserver.observe(b));
+  } catch (e) { scroll.innerHTML = '<div class="empty"><b>PDF 打不开</b>' + esc(e.message || String(e)) + '</div>'; }
+}
+async function renderPdfPage(box) {
+  if (!pdfDoc || box.dataset.done === '1') return;
+  box.dataset.done = '1';
+  try {
+    const page = await pdfDoc.getPage(parseInt(box.dataset.page, 10));
+    const baseVp = page.getViewport({ scale: 1 });
+    const cssW = box.clientWidth || 680;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vp = page.getViewport({ scale: (cssW / baseVp.width) * dpr });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, canvas }).promise;
+    const num = box.querySelector('.pdf-num');
+    box.style.paddingTop = '0'; box.innerHTML = ''; box.appendChild(canvas);
+    if (num) box.appendChild(num);
+  } catch (e) { box.dataset.done = '0'; }
+}
+function mdToHtmlDoc(rawMd) {
+  const clean = (rawMd || '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+  const body = window.marked ? window.marked.parse(clean, { gfm: true, breaks: true }) : '<pre>' + esc(clean) + '</pre>';
+  return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>' +
+    '*{box-sizing:border-box}body{margin:0 auto;max-width:740px;padding:30px 28px 48px;background:#fff;color:#1d1d1f;font:14px/1.85 -apple-system,"PingFang SC",sans-serif;word-wrap:break-word}' +
+    'h1{font-size:21px;margin:0 0 14px}h2{font-size:17px;margin:20px 0 9px}h3{font-size:15px;margin:16px 0 7px}' +
+    'p{margin:0 0 10px}ul,ol{margin:0 0 12px;padding-left:22px}blockquote{margin:12px 0;padding:8px 14px;border-left:2px solid #0071e3;color:#48484a}' +
+    'table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px}th,td{border:1px solid #e5e5ea;padding:7px 10px;text-align:left}th{background:#f5f5f7}' +
+    'code{background:#f5f5f7;padding:1px 5px;border-radius:4px;font-size:12.5px}pre{background:#f5f5f7;padding:12px;border-radius:8px;overflow:auto}' +
+    '</style></head><body>' + body + '</body></html>';
+}
+function buildOrigStage(d) {
+  const stage = document.createElement('div');
+  stage.style.cssText = 'flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;';
+  if (d.kind === 'image') {
+    const c = document.createElement('div'); c.className = 'stage-center';
+    const img = document.createElement('img'); img.className = 'stage-img'; img.src = d.url; img.alt = d.name;
+    img.addEventListener('click', () => window.open(d.url, '_blank', 'noopener'));
+    c.appendChild(img); stage.appendChild(c); return stage;
+  }
+  if (d.kind === 'video') {
+    const c = document.createElement('div'); c.className = 'stage-center';
+    const v = document.createElement('video'); v.className = 'stage-video'; v.controls = true; v.src = d.url;
+    c.appendChild(v); stage.appendChild(c); return stage;
+  }
+  if (d.kind === 'audio') {
+    const c = document.createElement('div'); c.className = 'stage-center';
+    const a = document.createElement('audio'); a.controls = true; a.src = d.url;
+    c.appendChild(a); stage.appendChild(c); return stage;
+  }
+  if (d.kind === 'pdf') { renderPdfInto(stage, d.url); return stage; }
+  if (d.kind === 'html') {
+    const f = document.createElement('iframe'); f.className = 'stage-frame'; f.setAttribute('sandbox', ''); f.src = d.url;
+    stage.appendChild(f); return stage;
+  }
+  if (d.kind === 'markdown') {
+    const f = document.createElement('iframe'); f.className = 'stage-frame'; f.setAttribute('sandbox', ''); f.srcdoc = mdToHtmlDoc(d.text || '');
+    stage.appendChild(f); return stage;
+  }
+  if (d.kind === 'text') {
+    const pre = document.createElement('pre'); pre.className = 'text-view'; pre.textContent = d.text || '';
+    stage.appendChild(pre); return stage;
+  }
+  if (d.kind === 'doc' || d.kind === 'sheet' || d.kind === 'slide') {
+    const f = document.createElement('iframe'); f.className = 'stage-frame'; f.setAttribute('sandbox', '');
+    f.srcdoc = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>body{margin:24px;font:13.5px/1.8 sans-serif;color:#1d1d1f}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e5e5ea;padding:6px 9px}</style></head><body>' + (d.html || '') + '</body></html>';
+    stage.appendChild(f); return stage;
+  }
+  stage.innerHTML = '<div class="empty"><b>该格式暂不支持直接预览</b>可用系统默认程序打开。</div>';
+  return stage;
+}
+function toggleFullscreen(el) {
+  try { if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen(); }
+  catch (e) { toast('不支持全屏', true); }
+}
+async function revealPath(rel) {
+  try { await api('/api/open', { path: rel || '', mode: 'reveal' }); } catch (e) { toast('打开失败：' + e.message, true); }
+}
+async function openWithApp(rel) {
+  try { await api('/api/open', { path: rel || '', mode: 'app' }); } catch (e) { toast('打开失败：' + e.message, true); }
+}
+
+/* ---------- 抽屉 ---------- */
+function closeDrawer() { $('#drawerMask').classList.remove('open'); $('#drawerBody').innerHTML = ''; }
+$('#drawerClose').addEventListener('click', closeDrawer);
+$('#drawerMask').addEventListener('click', (e) => { if (e.target === $('#drawerMask')) closeDrawer(); });
+
+async function openProfileDrawer() {
+  if (!state.dashboard) { try { state.dashboard = await api('/api/study/dashboard'); } catch (e) {} }
+  const stu = (state.dashboard && state.dashboard.student) || {};
+  $('#drawerBox').classList.add('narrow');
+  $('#drawerTitle').textContent = '学习档案';
+  $('#drawerActs').innerHTML = '';
+  const rows = (obj) => {
+    const entries = Object.entries(obj || {});
+    if (!entries.length) return '<div style="font-size:13px;color:var(--text-3)">暂无记录</div>';
+    return entries.map(([k, v]) => '<div class="kv-row"><span class="kv-k">' + esc(k) + '</span><span class="kv-v">' + esc(v) + '</span></div>').join('');
+  };
+  const tr = stu.traits || {};
+  $('#drawerBody').innerHTML =
+    '<div class="kv-sec"><h4>基本情况</h4>' + rows(stu.basic) + '</div>' +
+    '<div class="kv-sec"><h4>学习约束</h4>' + rows(stu.constraints) + '</div>' +
+    '<div class="kv-sec"><h4>学习特点</h4>' +
+      ['性格', '优点', '缺点'].map((k) => '<div class="kv-row"><span class="kv-k">' + k + '</span><span class="kv-v">' + esc((tr[k] || []).join('；') || '—') + '</span></div>').join('') +
+    '</div>' +
+    ((stu.updates && stu.updates.length) ? '<div class="kv-sec"><h4>更新记录</h4>' + stu.updates.map((u) => '<div style="font-size:12.5px;color:var(--text-2);padding:3px 0">' + esc(u) + '</div>').join('') + '</div>' : '');
+  $('#drawerMask').classList.add('open');
+}
+
+async function openBriefDrawer(relOrId, titleHint) {
+  if (!state.outputs.length) {
+    try { const od = await api('/api/study/outputs'); state.outputs = od.outputs || []; } catch (e) {}
+  }
+  const hit = state.outputs.find((o) =>
+    o.id === relOrId || (o.files && o.files.md && o.files.md.rel === relOrId) || (o.files && o.files.html && o.files.html.rel === relOrId)
+  );
+  $('#drawerBox').classList.remove('narrow');
+  $('#drawerTitle').textContent = (hit && hit.title) || titleHint || '辅导简报';
+  const body = $('#drawerBody');
+  const acts = $('#drawerActs');
+  if (hit) {
+    acts.innerHTML = '<button class="text-btn" id="drOpenFull">完整查看</button>';
+    $('#drOpenFull').onclick = () => { closeDrawer(); openCardReader(hit.id); };
+    if (hit.hasHtml) {
+      body.innerHTML = '<iframe class="stage-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups" src="' + esc(hit.files.html.url) + '"></iframe>';
+    } else if (hit.hasMd) {
+      body.innerHTML = '<div class="empty">读取中…</div>';
+      const d = await api('/api/preview?path=' + encodeURIComponent(hit.files.md.rel));
+      body.innerHTML = '';
+      const f = document.createElement('iframe'); f.className = 'stage-frame'; f.setAttribute('sandbox', ''); f.srcdoc = mdToHtmlDoc(d.text || '');
+      body.appendChild(f);
+    }
+  } else {
+    acts.innerHTML = '';
+    body.innerHTML = '<div class="empty">读取中…</div>';
+    try {
+      const d = await api('/api/preview?path=' + encodeURIComponent(relOrId));
+      body.innerHTML = '';
+      const f = document.createElement('iframe'); f.className = 'stage-frame'; f.setAttribute('sandbox', ''); f.srcdoc = mdToHtmlDoc(d.text || '');
+      body.appendChild(f);
+    } catch (e) { body.innerHTML = '<div class="empty">打开失败：' + esc(e.message) + '</div>'; }
+  }
+  $('#drawerMask').classList.add('open');
+}
+
+/* ============================================================ 首页（学习五步闭环总览） */
+async function openSkillDocDrawer(rel, title) {
+  $('#drawerTitle').textContent = title || rel;
+  $('#drawerActs').innerHTML = '';
+  $('#drawerBody').innerHTML = '<div class="empty">加载中…</div>';
+  $('#drawerMask').classList.add('open');
+  try {
+    const res = await api('/api/study/skill-doc?rel=' + encodeURIComponent(rel));
+    $('#drawerBody').innerHTML = '';
+    const f = document.createElement('iframe');
+    f.className = 'stage-frame';
+    f.setAttribute('sandbox', '');
+    f.srcdoc = mdToHtmlDoc(res.content || '');
+    $('#drawerBody').appendChild(f);
+  } catch (e) {
+    $('#drawerBody').innerHTML = '<div class="empty">读取失败：' + esc(e.message) + '</div>';
+  }
+}
+
+function renderCardGrid(list, emptyText) {
+  if (!list.length) return '<div class="card"><div class="empty">' + esc(emptyText) + '</div></div>';
+  return '<div class="cards-3">' + list.map((o) =>
+    '<div class="out-card" data-open-card="' + esc(o.id) + '">' +
+      '<div class="oc-top"><span>' + esc(o.kind || o.bucket) + '</span><span>' + esc(o.date || fmtDate(o.mtime)) + '</span></div>' +
+      '<div class="oc-title">' + esc(o.title) + '</div>' +
+      '<div class="oc-foot"><span>' + (o.hasHtml ? 'HTML' : (o.hasPdf ? 'PDF' : '文稿')) + '</span>' +
+      '<button class="skill-btn" data-copy-skill="继续学《' + esc(o.title) + '》">$shiyuanskill</button></div>' +
+    '</div>'
+  ).join('') + '</div>';
+}
+
+function renderHome() {
+  const d = state.dashboard || {};
+  const m = state.map || {};
+  const l = state.ledger || { stats: {} };
+  const byStep = splitOutputsByStep(state.outputs);
+  const dues = d.reviewsDue || [];
+  const ckActive = (d.checklist && d.checklist.active) || [];
+  const masteryCount = (m.mastery && m.mastery.items) ? m.mastery.items.length : 0;
+
+  $('#hmSub').textContent = '点击任意一步进入对应工作区';
+
+  const steps = [
+    {
+      num: '1', mod: 'step1', title: '诊断',
+      desc: '查清哪些已经掌握、哪些还没掌握，先定最要补的 1 到 2 项',
+      meta: byStep.s1.length + ' 份报告 · ' + masteryCount + ' 知识点',
+    },
+    {
+      num: '2', mod: 'step2', title: '预习与学课',
+      desc: '按课本课次推进课前预习、新课讲义与单元总复习',
+      meta: byStep.s2.length + ' 份学案',
+    },
+    {
+      num: '3', mod: 'step3', title: '错题辅导',
+      desc: '学习者和陪同者互相配合，拆解错因并留存辅导手卡',
+      meta: (l.stats.pending || 0) + ' 道待巩固',
+    },
+    {
+      num: '4', mod: 'step4', title: '巩固与复测',
+      desc: '按间隔复测到期错题，配变式练习卷、听写单与字帖',
+      meta: dues.length + ' 项待复测',
+    },
+    {
+      num: '5', mod: 'step5', title: '复盘与沉淀',
+      desc: '沉淀易错自查清单，结合短期规划与陪同者校验',
+      meta: ckActive.length + ' 条自查',
+    },
+  ];
+
+  const arrowSvg = '<div class="flow-arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="19" y2="12"></line><polyline points="13 6 19 12 13 18"></polyline></svg></div>';
+
+  const nodesHtml = steps.map((s, idx) =>
+    '<div class="flow-node" data-go-mod="' + s.mod + '">' +
+      '<div class="flow-step-tag"><span class="flow-circle">' + s.num + '</span>STEP 0' + s.num + '</div>' +
+      '<div class="flow-title">' + esc(s.title) + '</div>' +
+      '<div class="flow-desc">' + esc(s.desc) + '</div>' +
+      '<div class="flow-meta"><span>' + esc(s.meta) + '</span><span>进入 →</span></div>' +
+    '</div>' + (idx < steps.length - 1 ? arrowSvg : '')
+  ).join('');
+
+  $('#hmFlow').innerHTML =
+    '<div class="flow-track">' + nodesHtml + '</div>' +
+    '<div class="flow-return"><span>← 持续循环 · 回到第 1 步校验进步</span></div>';
+
+  $$('[data-go-mod]', $('#hmFlow')).forEach((el) => {
+    el.addEventListener('click', () => setModule(el.dataset.goMod));
+  });
+}
+
+/* ============================================================ 五步闭环：按 Skill 切换 + 左侧目录 + 右侧直接预览 */
+const STEP_TABS = {
+  step1: [
+    {
+      id: 'diag_full', label: '学情全面诊断', type: 'outputs',
+      match: (o) => o.folder === '诊断报告' || o.bucket === '诊断报告' || (o.kind || '').includes('学情诊断'),
+      cmd: '$shiyuanskill 帮我做一次全面学情诊断，查清哪些已经掌握、哪些还没掌握',
+    },
+    {
+      id: 'exam', label: '试卷分析', type: 'outputs',
+      match: (o) => o.folder === '试卷分析' || (o.kind || '').includes('试卷分析'),
+      cmd: '$shiyuanskill 帮我分析这张考试卷，找出最先需要解决的问题',
+    },
+    {
+      id: 'homework', label: '日常作业核对', type: 'outputs',
+      match: (o) => (o.folder || '').includes('作业') || (o.kind || '').includes('作业') || (o.title || '').includes('作业核对'),
+      cmd: '$shiyuanskill 帮我核对一下这页刚写完的作业，挑最值得弄懂的 1 到 2 道题',
+    },
+    {
+      id: 'unit_check', label: '单元摸底自测', type: 'outputs',
+      match: (o) => (o.kind || '').includes('摸底') || (o.kind || '').includes('自测') || (o.title || '').includes('摸底'),
+      cmd: '$shiyuanskill 帮我出 5 道单元摸底题，测一下这一单元的掌握情况',
+    },
+    {
+      id: 'check_in', label: '陪同者校验', type: 'outputs',
+      match: (o) => (o.kind || '').includes('校验') || (o.title || '').includes('校验'),
+      cmd: '$shiyuanskill 我是陪同者，帮我校验一下学习者今天或这周实际学得怎么样，接下来优先配合练哪一件事？',
+    },
+    {
+      id: 'pitfall', label: '考前避坑', type: 'outputs',
+      match: (o) => (o.kind || '').includes('避坑') || (o.title || '').includes('避坑') || (o.title || '').includes('自查卡'),
+      cmd: '$shiyuanskill 把学习者平时反复做错的地方整理成一页考前避坑自查卡',
+    },
+    { id: 'mastery', label: '知识点掌握', type: 'mastery' },
+  ],
+  step2: [
+    {
+      id: 'preview', label: '课前预习卡', type: 'outputs',
+      match: (o) => o.folder === '预习卡' || o.bucket === '预习卡',
+      cmd: '$shiyuanskill 明天要学这一节，帮我做一张不翻课本也能看懂的课前预习卡',
+    },
+    {
+      id: 'learn_doc', label: '课程学习与单元复习', type: 'outputs',
+      match: (o) => o.folder === '学课记录' || o.bucket === '学课与复习',
+      cmd: '$shiyuanskill 这节课没听懂，请结合示范和讲义帮我把这一课讲透',
+    },
+    { id: 'lessons', label: '课本课次进度', type: 'lessons' },
+  ],
+  step3: [
+    {
+      id: 'tutor', label: '错题辅导手卡', type: 'outputs',
+      match: (o) => o.folder === '辅导手卡' || o.folder === '实操简报' || o.bucket === '辅导简报',
+      cmd: '$shiyuanskill 这道题没弄懂，请给我一份错题辅导手卡，方便学习者和陪同者互相配合',
+    },
+    {
+      id: 'rw', label: '阅读理解与作文改稿', type: 'outputs',
+      match: (o) => (o.kind || '').includes('阅读') || (o.kind || '').includes('作文') || (o.title || '').includes('阅读') || (o.title || '').includes('作文'),
+      cmd: '$shiyuanskill 帮我看看这篇阅读理解或作文初稿，只改最关键的一段、不要代写',
+    },
+    { id: 'mistakes', label: '错题台账', type: 'mistakes' },
+  ],
+  step4: [
+    {
+      id: 'drill', label: '巩固练习卷', type: 'outputs',
+      match: (o) => (o.folder === '练习记录' || o.bucket === '练习与听写') && !/听写|默写|字帖|词语|单词/.test((o.kind || '') + (o.title || '')),
+      cmd: '$shiyuanskill 按之前做错的地方，帮我出一份巩固练习卷',
+    },
+    {
+      id: 'memory', label: '记忆抽背与听写', type: 'outputs',
+      match: (o) => /听写|默写|抽背/.test((o.kind || '') + (o.title || '')),
+      cmd: '$shiyuanskill 帮我抽背这组单词或古诗，并出一张可以打印的对折听写单',
+    },
+    {
+      id: 'worksheet', label: '练习单与生字字帖', type: 'outputs',
+      match: (o) => /字帖|练习单|写字表|词语表|单词表/.test((o.kind || '') + (o.title || '') + (o.folder || '')),
+      cmd: '$study-worksheet 帮我把这份词语表或单词表生成可打印的 A4 练习单或描红字帖',
+    },
+    { id: 'due', label: '待复测清单', type: 'due' },
+  ],
+  step5: [
+    {
+      id: 'plan', label: '短期学习规划', type: 'outputs',
+      match: (o) => o.folder === '规划' || o.bucket === '规划',
+      cmd: '$shiyuanskill 按当前薄弱点帮我排一份未来一周的短期学习规划',
+    },
+    { id: 'checklist', label: '易错自查清单', type: 'checklist' },
+    {
+      id: 'check_in', label: '陪同者校验', type: 'outputs',
+      match: (o) => (o.kind || '').includes('校验') || (o.title || '').includes('校验'),
+      cmd: '$shiyuanskill 我是陪同者，帮我校验一下学习者今天或这周实际学得怎么样，接下来优先配合练哪一件事？',
+    },
+  ],
+};
+
+function getTabCount(tab) {
+  if (tab.type === 'outputs') return (state.outputs || []).filter(tab.match).length;
+  if (tab.type === 'mastery') return (state.map && state.map.mastery && state.map.mastery.items) ? state.map.mastery.items.length : 0;
+  if (tab.type === 'lessons') {
+    const tbs = (state.map && state.map.textbooks) || [];
+    return tbs.reduce((n, t) => n + ((t.stats && t.stats.total) || 0), 0);
+  }
+  if (tab.type === 'mistakes') return (state.ledger && state.ledger.stats && state.ledger.stats.pending) || 0;
+  if (tab.type === 'due') return ((state.dashboard && state.dashboard.reviewsDue) || []).length;
+  if (tab.type === 'checklist') return ((state.dashboard && state.dashboard.checklist && state.dashboard.checklist.active) || []).length;
+  return 0;
+}
+
+function renderStepTabs(stepKey, segSel) {
+  const tabs = STEP_TABS[stepKey] || [];
+  const cur = state[stepKey].view;
+  $(segSel).innerHTML = tabs.map((t) => {
+    const cnt = getTabCount(t);
+    return '<button class="seg-btn' + (cur === t.id ? ' on' : '') + '" data-view="' + esc(t.id) + '">' +
+      esc(t.label) + (cnt ? ' (' + cnt + ')' : '') +
+    '</button>';
+  }).join('');
+}
+
+async function renderSplitPreview(stageEl, headTitleEl, modesEl, actsEl, o, preferredMode, onModeChange) {
+  if (!o) {
+    headTitleEl.textContent = '暂无预览';
+    modesEl.innerHTML = '';
+    actsEl.innerHTML = '';
+    stageEl.innerHTML = '';
+    return;
+  }
+  let mode = preferredMode;
+  if (!mode || !o.files[mode]) mode = o.hasHtml ? 'html' : (o.hasMd ? 'md' : 'pdf');
+  headTitleEl.textContent = o.title;
+  modesEl.innerHTML = ['html', 'md', 'pdf'].map((fm) => {
+    const lbl = fm === 'html' ? 'HTML' : (fm === 'md' ? '文稿' : 'PDF');
+    return '<button class="seg-btn' + (fm === mode ? ' on' : '') + '" data-smode="' + fm + '"' + (!o.files[fm] ? ' disabled' : '') + '>' + lbl + '</button>';
+  }).join('');
+  modesEl.onclick = (e) => {
+    const b = e.target.closest('[data-smode]');
+    if (!b || b.disabled) return;
+    onModeChange(b.dataset.smode);
+  };
+  const curFile = o.files[mode];
+  actsEl.innerHTML =
+    (o.hasHtml ? '<a class="ghost-btn" href="' + esc(o.files.html.url) + '" target="_blank" rel="noopener">浏览器打开</a>' : '') +
+    '<button class="ghost-btn" data-sp-act="fullscreen">全屏</button>' +
+    (curFile ? '<button class="ghost-btn" data-sp-act="reveal" data-rel="' + esc(curFile.rel) + '">文件夹</button>' : '');
+  actsEl.onclick = (e) => {
+    const b = e.target.closest('[data-sp-act]');
+    if (!b) return;
+    if (b.dataset.spAct === 'fullscreen') toggleFullscreen(stageEl);
+    if (b.dataset.spAct === 'reveal') revealPath(b.dataset.rel);
+  };
+
+  cleanupPdf();
+  stageEl.innerHTML = '';
+  if (!curFile) { stageEl.innerHTML = '<div class="empty">没有可预览的文件。</div>'; return; }
+  if (mode === 'html') {
+    const f = document.createElement('iframe');
+    f.className = 'stage-frame';
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups');
+    f.src = curFile.url;
+    stageEl.appendChild(f);
+  } else if (mode === 'pdf') {
+    renderPdfInto(stageEl, curFile.url);
+  } else {
+    stageEl.innerHTML = '<div class="empty">读取中…</div>';
+    try {
+      const d = await api('/api/preview?path=' + encodeURIComponent(curFile.rel));
+      stageEl.innerHTML = '';
+      const f = document.createElement('iframe');
+      f.className = 'stage-frame';
+      f.setAttribute('sandbox', '');
+      f.srcdoc = mdToHtmlDoc(d.text || '');
+      stageEl.appendChild(f);
+    } catch (e) { stageEl.innerHTML = '<div class="empty">读取失败：' + esc(e.message) + '</div>'; }
+  }
+}
+
+function renderSplitOutputs(box, list, tabDef, stepKey) {
+  const st = state[stepKey];
+  if (!list.length) {
+    box.innerHTML = '<div class="split-view">' +
+      '<aside class="split-side">' +
+        '<div class="split-side-head"><span>' + esc(tabDef.label) + ' · 0 份</span></div>' +
+        '<div class="dir-list"><div class="empty" style="padding:24px 10px;font-size:12.5px">暂无产出</div></div>' +
+      '</aside>' +
+      '<div class="split-main">' +
+        '<div class="empty" style="margin:auto;padding:40px 24px;max-width:440px">' +
+          '<b>「' + esc(tabDef.label) + '」还没有产出文件</b>' +
+          '<div style="margin:10px 0 16px;color:var(--text-2);font-size:13px">复制下面的口令发给你的智能体，生成后会自动出现在左侧目录中。</div>' +
+          (tabDef.cmd ? '<button class="skill-btn" data-copy-skill="' + esc(tabDef.cmd) + '">复制「' + esc(tabDef.label) + '」口令到你的智能体</button>' : '') +
+        '</div>' +
+      '</div>' +
+    '</div>';
+    return;
+  }
+
+  let active = list.find((o) => o.id === st.selectedId) || list[0];
+  st.selectedId = active.id;
+
+  box.innerHTML = '<div class="split-view">' +
+    '<aside class="split-side">' +
+      '<div class="split-side-head">' +
+        '<span>' + esc(tabDef.label) + ' · ' + list.length + ' 份</span>' +
+        (tabDef.cmd ? '<button class="text-btn" data-copy-skill="' + esc(tabDef.cmd) + '" title="' + esc(tabDef.cmd) + '">复制口令</button>' : '') +
+      '</div>' +
+      '<div class="dir-list">' + list.map((o) =>
+        '<div class="dir-row' + (o.id === active.id ? ' on' : '') + '" data-dir-id="' + esc(o.id) + '">' +
+          '<div class="dir-row-title">' + esc(o.title) + '</div>' +
+          '<div class="dir-row-meta"><span>' + esc(o.date || fmtDate(o.mtime)) + '</span><span>' + (o.hasHtml ? 'HTML' : (o.hasPdf ? 'PDF' : '文稿')) + '</span></div>' +
+        '</div>'
+      ).join('') + '</div>' +
+    '</aside>' +
+    '<div class="split-main">' +
+      '<div class="split-head">' +
+        '<div class="split-head-title" id="spTitle"></div>' +
+        '<div class="seg" id="spModes"></div>' +
+        '<div id="spActs" style="display:flex;gap:6px;align-items:center"></div>' +
+      '</div>' +
+      '<div class="split-stage" id="spStage"></div>' +
+    '</div>' +
+  '</div>';
+
+  const stageEl = $('#spStage', box);
+  const titleEl = $('#spTitle', box);
+  const modesEl = $('#spModes', box);
+  const actsEl = $('#spActs', box);
+
+  const showItem = (item, prefMode) => {
+    st.selectedId = item.id;
+    st.mode = prefMode || '';
+    $$('.dir-row', box).forEach((r) => r.classList.toggle('on', r.dataset.dirId === item.id));
+    renderSplitPreview(stageEl, titleEl, modesEl, actsEl, item, st.mode, (m) => showItem(item, m));
+  };
+
+  $$('.dir-row', box).forEach((row) => {
+    row.addEventListener('click', () => {
+      const hit = list.find((x) => x.id === row.dataset.dirId);
+      if (hit) showItem(hit, '');
+    });
+  });
+
+  showItem(active, st.mode);
+}
+
+function renderStepView(stepKey, segSel, bodySel) {
+  const tabs = STEP_TABS[stepKey] || [];
+  const st = state[stepKey];
+  if (!tabs.some((t) => t.id === st.view)) st.view = tabs[0].id;
+  renderStepTabs(stepKey, segSel);
+  const tab = tabs.find((t) => t.id === st.view) || tabs[0];
+  const box = $(bodySel);
+
+  if (tab.type === 'outputs') {
+    const list = (state.outputs || []).filter(tab.match);
+    renderSplitOutputs(box, list, tab, stepKey);
+    return;
+  }
+
+  if (tab.type === 'mastery') {
+    const mastery = (state.map && state.map.mastery) || { items: [], counts: {} };
+    const tf = st.tierFilter || '';
+    const list = tf ? mastery.items.filter((x) => x.tier === tf) : mastery.items;
+    const filterHtml = '<div class="filter-row">' +
+      [''].concat(['见过', '会做', '会变', '讲得出']).map((t) => {
+        const n = t ? (mastery.counts[t] || 0) : mastery.items.length;
+        return '<button class="chip-btn' + (tf === t ? ' on' : '') + '" data-tier="' + esc(t) + '">' + (t ? tierLabel(t) : '全部') + ' ' + n + '</button>';
+      }).join('') + '</div>';
+    const rowsHtml = list.length ? '<div class="card"><div class="sk-list">' + list.map((it) =>
+      '<div class="sk-row"><div class="sk-row-main">' +
+        '<div class="sk-row-head"><span class="sk-title">' + esc(it.topic) + '</span>' +
+          '<span class="sk-pill">' + esc(tierLabel(it.tier) || '未评估') + '</span>' +
+          (it.location ? '<span style="font-size:12px;color:var(--text-3)">' + esc(it.location) + '</span>' : '') +
+        '</div>' +
+        (it.basis ? '<div class="sk-desc">' + esc(cleanDisplay(it.basis)) + '</div>' : '') +
+      '</div><div class="sk-row-acts"><span class="card-meta">' + esc(dueText(it.dueStatus, it.dueDays, it.nextReview)) + '</span></div></div>'
+    ).join('') + '</div></div>' : '<div class="card"><div class="empty">当前筛选下暂无知识点掌握记录。</div></div>';
+    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + filterHtml + rowsHtml + '</div></div>';
+    $$('[data-tier]', box).forEach((b) => b.addEventListener('click', () => { st.tierFilter = b.dataset.tier; renderStepView(stepKey, segSel, bodySel); }));
+    return;
+  }
+
+  if (tab.type === 'lessons') {
+    const m = state.map || { textbooks: [] };
+    const tbs = m.textbooks || [];
+    const s2Cards = splitOutputsByStep(state.outputs).s2;
+    let html = '';
+    if (tbs.length) {
+      const idx = Math.min(st.tbIdx || 0, tbs.length - 1);
+      const tb = tbs[idx];
+      if (tbs.length > 1) {
+        html += '<div class="filter-row">' + tbs.map((t, i) =>
+          '<button class="chip-btn' + (i === idx ? ' on' : '') + '" data-tb="' + i + '">' + esc(t.name) + '</button>'
+        ).join('') + '</div>';
+      }
+      const pct = tb.stats.total ? Math.round(tb.stats.done / tb.stats.total * 100) : 0;
+      html += '<div class="card" style="margin-bottom:16px">' +
+        '<div class="card-head" style="margin-bottom:6px"><span class="card-title">' + esc(tb.name) + '</span>' +
+        '<span class="card-meta">已完成 ' + tb.stats.done + ' / ' + tb.stats.total + ' 课（' + pct + '%）</span></div>' +
+        '<div class="thin-track"><div class="thin-fill" style="width:' + pct + '%"></div></div>' +
+      '</div>';
+      tb.units.forEach((u, uIdx) => {
+        const doneN = u.lessons.filter((l) => l.status === 'done').length;
+        html += '<div class="card" style="margin-bottom:14px">' +
+          '<div class="card-head"><span class="card-title">' + esc(u.name) + '</span>' +
+          '<span class="card-meta">' + doneN + ' / ' + u.lessons.length + ' 课</span></div>';
+        u.lessons.forEach((l, lIdx) => {
+          const num = String(uIdx + 1) + '.' + String(lIdx + 1);
+          const steps = l.steps || { preview: {}, learn: {}, drill: {} };
+          const act = nextSkillAction(steps);
+          const stepDef = [
+            { key: 'preview', label: '预习', info: steps.preview || {} },
+            { key: 'learn', label: '学课', info: steps.learn || {} },
+            { key: 'drill', label: '练习', info: steps.drill || {} },
+          ];
+          const chipsHtml = stepDef.map((sd) => {
+            const stCode = sd.info.done ? 'done' : (sd.info.skipped ? 'skip' : 'todo');
+            const icon = stCode === 'done' ? '✓ ' : (stCode === 'skip' ? '— ' : '');
+            return '<button class="step-chip ' + stCode + '" data-step-btn="1" data-lesson="' + esc(l.name) + '" data-step="' + sd.key + '" data-cur="' + stCode + '" data-page="' + esc(l.page || '') + '">' +
+              icon + sd.label + '</button>';
+          }).join('');
+          const cards = matchLessonOutputs(l.name, s2Cards);
+          const linksHtml = cards.length ? '<div class="l-links">' + cards.map((o) =>
+            '<button class="l-card-link" data-open-card="' + esc(o.id) + '" title="' + esc(o.title) + '">' + esc(o.kind || o.bucket) + ' →</button>'
+          ).join('') : '';
+          html += '<div class="lesson-item">' +
+            '<div class="l-num">' + num + '</div>' +
+            '<div class="l-info"><div class="l-name">' + esc(l.name) + (l.page ? '<span class="l-page">第 ' + esc(l.page) + ' 页</span>' : '') + '</div>' +
+            (l.topic ? '<div class="l-topic">' + esc(l.topic) + '</div>' : '') + '</div>' +
+            '<button class="skill-btn" data-copy-skill="' + esc(act.prompt + '《' + l.name + '》') + '">$shiyuanskill ' + esc(act.label) + '</button>' +
+            '<div class="steps-group">' + chipsHtml + '</div>' + linksHtml +
+          '</div>';
+        });
+        html += '</div>';
+      });
+    }
+    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' +
+      (html || '<div class="card"><div class="empty">还没有解析到课本目录。把电子课本放进「原件/课本/」后，这里会自动按课次列出进度。</div></div>') +
+    '</div></div>';
+    $$('[data-tb]', box).forEach((b) => b.addEventListener('click', () => { st.tbIdx = Number(b.dataset.tb); renderStepView(stepKey, segSel, bodySel); }));
+    $$('[data-open-card]', box).forEach((b) => b.addEventListener('click', () => openCardReader(b.dataset.openCard)));
+    $$('[data-step-btn]', box).forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openStepMenu(b, { lesson: b.dataset.lesson, step: b.dataset.step, curStatus: b.dataset.cur, page: b.dataset.page });
+    }));
+    return;
+  }
+
+  if (tab.type === 'mistakes') {
+    const d = state.ledger || { items: [], archived: [], stats: {} };
+    const scope = st.scope || 'active';
+    const base = scope === 'archived' ? (d.archived || []) : (d.items || []);
+    const q = (st.q || '').trim().toLowerCase();
+    const list = base.filter((it) => {
+      if (st.errFilter && it.errorCategory !== st.errFilter) return false;
+      if (q && ![it.question, it.topic, it.stuckPoint, it.method, it.errorType, it.status, it.location].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const toolbar = '<div class="filter-row">' +
+      '<div class="seg" id="mkScopeSeg">' +
+        '<button class="seg-btn' + (scope === 'active' ? ' on' : '') + '" data-mk-scope="active">待巩固 (' + (d.stats.pending || 0) + ')</button>' +
+        '<button class="seg-btn' + (scope === 'archived' ? ' on' : '') + '" data-mk-scope="archived">已掌握 (' + (d.stats.mastered || 0) + ')</button>' +
+      '</div>' +
+      '<select class="field-select" id="mkErrSel">' +
+        ['', '概念', '步骤', '读题', '计算', '选法', '规范', '策略'].map((v) =>
+          '<option value="' + v + '"' + (st.errFilter === v ? ' selected' : '') + '>' + (v || '全部错因') + '</option>'
+        ).join('') +
+      '</select>' +
+      '<input class="field-input" id="mkQInput" value="' + esc(st.q || '') + '" placeholder="搜题目、知识点、错因…" style="width:210px">' +
+    '</div>';
+    const listHtml = list.length ? '<div class="card"><div class="sk-list">' + list.map((it) => {
+      const meta = [it.subjectGrade, it.errorType, it.status ? tierLabel(it.status) : '', dueText(it.dueStatus, it.dueDays, it.nextReview)].filter(Boolean).join(' · ');
+      const skillText = '带我复习错题：' + (it.question || it.topic || '');
+      return '<div class="sk-row">' +
+        '<div class="sk-row-main">' +
+          '<div class="sk-row-head"><span class="sk-title">' + esc(cleanDisplay(it.question || it.topic || '（未填题干）')) + '</span></div>' +
+          '<div class="sk-desc">错在哪：' + esc(cleanDisplay(it.stuckPoint || '待确认')) + (it.method ? ' ｜ 解法：' + esc(it.method) : '') + '</div>' +
+          '<div style="font-size:11.5px;color:var(--text-3)">' + esc(meta) + '</div>' +
+        '</div>' +
+        '<div class="sk-row-acts">' +
+          '<button class="skill-btn" data-copy-skill="' + esc(skillText) + '">复制复习口令</button>' +
+          (it.briefPath ? '<button class="text-btn" data-open-brief="' + esc(it.briefPath) + '" data-title="' + esc(it.topic || it.question) + '">看简报</button>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div></div>' : '<div class="card"><div class="empty">当前筛选下没有错题记录。</div></div>';
+    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + toolbar + listHtml + '</div></div>';
+    $('#mkScopeSeg', box).onclick = (e) => {
+      const b = e.target.closest('[data-mk-scope]');
+      if (!b) return;
+      st.scope = b.dataset.mkScope;
+      renderStepView(stepKey, segSel, bodySel);
+    };
+    $('#mkErrSel', box).onchange = (e) => { st.errFilter = e.target.value; renderStepView(stepKey, segSel, bodySel); };
+    $('#mkQInput', box).oninput = (e) => { st.q = e.target.value; renderStepView(stepKey, segSel, bodySel); };
+    $$('[data-open-brief]', box).forEach((b) => b.addEventListener('click', () => openBriefDrawer(b.dataset.openBrief, b.dataset.title)));
+    return;
+  }
+
+  if (tab.type === 'due') {
+    const dues = (state.dashboard && state.dashboard.reviewsDue) || [];
+    const inner = dues.length ? '<div class="card"><div class="card-head"><span class="card-title">待复测清单</span><span class="card-meta">' + dues.length + ' 项</span></div>' +
+      '<div class="sk-list">' + dues.map((r) => {
+        const subText = cleanDisplay((r.sub || '').replace(/^当前掌握[：:]\s*(.+)$/, (_, t) => '目前：' + tierLabel(t)));
+        return '<div class="sk-row"><div class="sk-row-main">' +
+          '<div class="sk-row-head"><span class="sk-title">' + esc(r.title) + '</span><span class="sk-pill meta">' + esc(dueText(r.dueStatus, r.dueDays, r.date)) + '</span></div>' +
+          '<div class="sk-desc">' + esc(subText || '建议安排一次同类题复测，确认已经独立做对') + '</div>' +
+        '</div><div class="sk-row-acts">' +
+          '<button class="skill-btn" data-copy-skill="帮我复测《' + esc(r.title) + '》，出 2 道变式题">复制复测口令</button>' +
+          (r.briefPath ? '<button class="text-btn" data-open-brief="' + esc(r.briefPath) + '" data-title="' + esc(r.title) + '">看简报</button>' : '') +
+        '</div></div>';
+      }).join('') + '</div></div>' : '<div class="card"><div class="empty" style="padding:24px 0">目前没有到期的复测项目。</div></div>';
+    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + inner + '</div></div>';
+    $$('[data-open-brief]', box).forEach((b) => b.addEventListener('click', () => openBriefDrawer(b.dataset.openBrief, b.dataset.title)));
+    return;
+  }
+
+  if (tab.type === 'checklist') {
+    const ckActive = (state.dashboard && state.dashboard.checklist && state.dashboard.checklist.active) || [];
+    const inner = '<div class="card"><div class="card-head"><span class="card-title">易错自查清单</span>' +
+      '<button class="skill-btn" data-copy-skill="$shiyuanskill 把学习者平时反复做错的地方整理成一页考前避坑自查卡">复制口令生成考前避坑卡</button></div>' +
+      (ckActive.length
+        ? '<div class="sk-list">' + ckActive.map((r) =>
+            '<div class="sk-row"><div class="sk-row-main">' +
+              (r.trigger ? '<div class="sk-title">看到「' + esc(r.trigger) + '」时</div>' : '') +
+              '<div class="sk-desc" style="font-size:13.5px;color:var(--text)">' + esc(r.action) + '</div>' +
+            '</div></div>'
+          ).join('') + '</div>'
+        : '<div class="empty" style="padding:24px 0">目前还没有易错自查条目。同一类错误反复出现时，智能体会自动记到这里。</div>') +
+    '</div>';
+    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + inner + '</div></div>';
+  }
+}
+
+function renderStep1() { renderStepView('step1', '#s1Seg', '#s1Body'); }
+function renderStep2() { renderStepView('step2', '#s2Seg', '#s2Body'); }
+function renderStep3() { renderStepView('step3', '#s3Seg', '#s3Body'); }
+function renderStep4() { renderStepView('step4', '#s4Seg', '#s4Body'); }
+function renderStep5() { renderStepView('step5', '#s5Seg', '#s5Body'); }
+
+/* ============================================================ 全局原地阅读器（不切侧栏） */
+async function openCardReader(idOrRel, preferredMode) {
+  const o = state.outputs.find((x) =>
+    x.id === idOrRel || (x.files && x.files.md && x.files.md.rel === idOrRel) || (x.files && x.files.html && x.files.html.rel === idOrRel)
+  );
+  if (!o) { toast('未找到对应的学习卡文件', true); return; }
+  state.reader.active = true;
+  state.reader.activeId = o.id;
+  let mode = preferredMode;
+  if (!mode || !o.files[mode]) mode = o.hasHtml ? 'html' : (o.hasMd ? 'md' : 'pdf');
+  state.reader.mode = mode;
+
+  $('#globalReader').classList.add('active');
+  $('#lrTitle').textContent = o.title;
+  $$('#lrModes .seg-btn').forEach((b) => {
+    const fm = b.dataset.mode;
+    b.disabled = !o.files[fm];
+    b.classList.toggle('on', fm === mode);
+  });
+  const curFile = o.files[mode];
+  $('#lrActs').innerHTML =
+    '<button class="skill-btn" data-copy-skill="继续学《' + esc(o.title) + '》">$shiyuanskill</button>' +
+    (o.hasHtml ? '<a class="ghost-btn" href="' + esc(o.files.html.url) + '" target="_blank" rel="noopener">浏览器打开</a>' : '') +
+    '<button class="ghost-btn" data-lr-act="fullscreen">全屏</button>' +
+    (curFile ? '<button class="ghost-btn" data-lr-act="reveal" data-rel="' + esc(curFile.rel) + '">文件夹</button>' : '');
+
+  const stage = $('#lrStage');
+  cleanupPdf();
+  stage.innerHTML = '';
+  if (!curFile) { stage.innerHTML = '<div class="empty">没有可预览的文件。</div>'; return; }
+  if (mode === 'html') {
+    const f = document.createElement('iframe');
+    f.className = 'stage-frame';
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups');
+    f.src = curFile.url;
+    stage.appendChild(f);
+  } else if (mode === 'pdf') {
+    renderPdfInto(stage, curFile.url);
+  } else {
+    stage.innerHTML = '<div class="empty">读取中…</div>';
+    try {
+      const d = await api('/api/preview?path=' + encodeURIComponent(curFile.rel));
+      stage.innerHTML = '';
+      const f = document.createElement('iframe'); f.className = 'stage-frame'; f.setAttribute('sandbox', '');
+      f.srcdoc = mdToHtmlDoc(d.text || '');
+      stage.appendChild(f);
+    } catch (e) { stage.innerHTML = '<div class="empty">读取失败：' + esc(e.message) + '</div>'; }
+  }
+}
+
+function closeCardReader() {
+  if (!state.reader.active) return;
+  state.reader.active = false;
+  cleanupPdf();
+  $('#globalReader').classList.remove('active');
+}
+
+/* ============================================================ 配套 1：shiyuanSkill（分段切换 + 紧凑列表） */
+async function loadSkills() {
+  try {
+    const sk = await api('/api/study/skills');
+    state.skills.data = sk;
+    const totalItems = (sk.groups || []).reduce((acc, g) => acc + (g.items || []).length, 0);
+    $('#navSkillCount').textContent = totalItems ? String(totalItems) : '';
+    if (sk.version) {
+      $('#skVer').textContent = 'v' + sk.version;
+      $('#skVer').style.display = 'inline-block';
+    }
+    const validTabs = (sk.groups || []).map((g) => g.id).concat(['tools']);
+    if (!validTabs.includes(state.skills.tab)) {
+      state.skills.tab = (sk.groups && sk.groups[0] && sk.groups[0].id) || 'tools';
+    }
+    renderSkills();
+  } catch (e) {
+    $('#skBody').innerHTML = '<div class="empty">读取 shiyuanSkill 失败：' + esc(e.message) + '</div>';
+    toast('加载失败：' + e.message, true);
+  }
+}
+
+function renderSkills() {
+  const sk = state.skills.data;
+  if (!sk) return;
+  const groups = sk.groups || [];
+  const tools = sk.localTools || [];
+  const curTab = state.skills.tab;
+
+  // 顶部切换按钮：每个模块一个按钮 + 工具开发
+  const segBtns = groups.map((g) =>
+    '<button class="seg-btn' + (curTab === g.id ? ' on' : '') + '" data-sk-tab="' + esc(g.id) + '">' +
+      esc(g.name) + ' (' + (g.items || []).length + ')' +
+    '</button>'
+  );
+  segBtns.push(
+    '<button class="seg-btn' + (curTab === 'tools' ? ' on' : '') + '" data-sk-tab="tools">' +
+      '工具开发 (' + tools.length + ')' +
+    '</button>'
+  );
+  $('#skSeg').innerHTML = segBtns.join('');
+
+  if (curTab === 'tools') {
+    const tb = sk.toolBuilder || {};
+    let html = '<div class="card" style="margin-bottom:16px">' +
+      '<div class="card-head"><div><span class="card-title">工具开发 Skill</span>' +
+      '<span class="card-meta" style="margin-left:10px">说需求 → 先匹配自研与 GitHub 开源案例库 → 快速做出 1.0</span></div>' +
+      '<span class="sk-pill meta">study-tool-builder</span></div>' +
+      '<div class="sk-list">' +
+        '<div class="sk-row">' +
+          '<div class="sk-row-main">' +
+            '<div class="sk-row-head"><span class="sk-title">开发我的专属学习工具（快速出 1.0）</span><span class="sk-pill">工具开发 Skill</span></div>' +
+            '<div class="sk-desc">告诉智能体想做什么工具，它先查案例库找最接近思路，再生成纯白底单文件 HTML 自动放进下方目录</div>' +
+          '</div>' +
+          '<div class="sk-row-acts">' +
+            '<button class="skill-btn" data-copy-skill="' + esc(tb.buildCmd || '$study-tool-builder 我想开发一个学习小工具：') + '">复制 $study-tool-builder 口令</button>' +
+            (tb.exists ? '<button class="text-btn" data-open-skill-doc="' + esc(tb.skillRel) + '" data-skill-doc-title="学习工具开发 Skill">查看规则</button>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="sk-row">' +
+          '<div class="sk-row-main">' +
+            '<div class="sk-row-head"><span class="sk-title">工具案例库（自研 + GitHub 开源参考）</span><span class="sk-pill meta">持续沉淀</span></div>' +
+            '<div class="sk-desc">把好用的自研工具或 GitHub 开源学习项目收进案例库，以后提需求第一时间匹配同类思路</div>' +
+          '</div>' +
+          '<div class="sk-row-acts">' +
+            '<button class="skill-btn" data-copy-skill="' + esc(tb.collectCmd || '$study-tool-builder 请把这个工具或 GitHub 开源项目收进案例库：') + '">复制收录口令</button>' +
+            (tb.casesExists ? '<button class="text-btn" data-open-skill-doc="' + esc(tb.casesRel) + '" data-skill-doc-title="学习工具案例库">查看案例库</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div></div>';
+
+    html += '<div class="card">' +
+      '<div class="card-head"><div><span class="card-title">已落地的工具项目</span>' +
+      '<span class="card-meta" style="margin-left:10px">放进「学习区/工具/」的单文件 HTML 或项目文件夹（含 index.html）会直接出现在这里</span></div>' +
+      '<span class="card-meta">' + tools.length + ' 个</span></div>';
+    if (tools.length) {
+      html += '<div class="sk-list">' + tools.map((t) =>
+        '<div class="sk-row">' +
+          '<div class="sk-row-main">' +
+            '<div class="sk-row-head"><span class="sk-title">' + esc(t.name) + '</span>' +
+              (t.kind ? '<span class="sk-pill meta">' + esc(t.kind) + '</span>' : '') +
+            '</div>' +
+            '<div class="sk-desc">' + esc(t.file || '') + '</div>' +
+          '</div>' +
+          '<div class="sk-row-acts">' +
+            '<a class="skill-btn" href="' + esc(t.url) + '" target="_blank" rel="noopener" style="text-decoration:none">直接打开 ↗</a>' +
+          '</div>' +
+        '</div>'
+      ).join('') + '</div>';
+    } else {
+      html += '<div class="empty" style="padding:20px 0">目前还没有放入工具项目。复制上方口令让智能体做出 1.0，或把前端项目文件夹放进 <code>学习区/工具/</code> 目录，刷新即可直接打开。</div>';
+    }
+    html += '</div>';
+    $('#skBody').innerHTML = html;
+    $$('[data-open-skill-doc]', $('#skBody')).forEach((btn) => {
+      btn.addEventListener('click', () => openSkillDocDrawer(btn.dataset.openSkillDoc, btn.dataset.skillDocTitle));
+    });
+    return;
+  }
+
+  const grp = groups.find((g) => g.id === curTab) || groups[0];
+  if (!grp) {
+    $('#skBody').innerHTML = '<div class="empty">暂无可用 Skill 模块。</div>';
+    return;
+  }
+  const rowsHtml = (grp.items || []).map((it) => {
+    const pill = it.tag
+      ? '<span class="sk-pill' + (it.isDiagnosis ? '' : ' meta') + '">' + esc(it.tag) + '</span>'
+      : '';
+    const cmdPrefix = (it.cmd || '').split(' ')[0] || '$shiyuanskill';
+    return '<div class="sk-row">' +
+      '<div class="sk-row-main">' +
+        '<div class="sk-row-head"><span class="sk-title">' + esc(it.title) + '</span>' + pill + '</div>' +
+        '<div class="sk-desc">' + esc(it.desc) + '</div>' +
+      '</div>' +
+      '<div class="sk-row-acts">' +
+        '<button class="skill-btn" data-copy-skill="' + esc(it.cmd) + '" title="' + esc(it.cmd) + '">复制 ' + esc(cmdPrefix) + ' 口令</button>' +
+        (it.exists ? '<button class="text-btn" data-open-skill-doc="' + esc(it.rel) + '" data-skill-doc-title="' + esc(it.title) + '">查看规则</button>' : '') +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  $('#skBody').innerHTML = '<div class="card">' +
+    '<div class="card-head"><div><span class="card-title">' + esc(grp.name) + '</span>' +
+    '<span class="card-meta" style="margin-left:10px">' + esc(grp.sub || '') + '</span></div>' +
+    '<span class="card-meta">' + (grp.items || []).length + ' 项</span></div>' +
+    '<div class="sk-list">' + rowsHtml + '</div>' +
+  '</div>';
+
+  $$('[data-open-skill-doc]', $('#skBody')).forEach((btn) => {
+    btn.addEventListener('click', () => openSkillDocDrawer(btn.dataset.openSkillDoc, btn.dataset.skillDocTitle));
+  });
+}
+
+/* ============================================================ 2. 学习（按课次三态进度 + 全部卡片 + 掌握情况） */
+function buildLessonIndex(textbooks) {
+  const idx = [];
+  (textbooks || []).forEach((tb) => {
+    (tb.units || []).forEach((u, uIdx) => {
+      (u.lessons || []).forEach((l, lIdx) => {
+        if (!l.parsed) return;
+        const clean = (l.name || '').replace(/[（(].*?[）)]/g, '').trim();
+        const keys = [clean].filter((k) => k.length >= 2);
+        if (clean.includes('米') && clean.length <= 4) keys.push('米和厘米');
+        idx.push({ unitName: u.name, unitNum: uIdx + 1, lessonNum: lIdx + 1, lessonName: l.name, keys });
+      });
+    });
+  });
+  return idx;
+}
+
+function matchOutputLesson(o, lessonIndex) {
+  const hay = [o.title, o.stem, o.summary].join(' ');
+  for (const item of (lessonIndex || [])) {
+    if (item.keys.some((k) => hay.includes(k))) return item;
+  }
+  return null;
+}
+
+function matchLessonOutputs(lessonName, outputs) {
+  const clean = (lessonName || '').replace(/[（(].*?[）)]/g, '').trim();
+  const keys = [clean].filter((k) => k.length >= 2);
+  if (clean.includes('米') && clean.length <= 4) keys.push('米和厘米');
+  const matched = (outputs || []).filter((o) => keys.some((k) => [o.title, o.stem, o.summary].join(' ').includes(k)));
+  const seen = new Set();
+  return matched.filter((o) => {
+    const kind = o.kind || o.bucket || '';
+    if (seen.has(kind)) return false;
+    seen.add(kind);
+    return true;
+  }).slice(0, 3);
+}
+
+/* ============================================================ 4. 原件（Finder 一体分栏） */
+const ORIG_ROOT = '原件';
+const ORIG_ORDER = ['课本', '试卷', '错题', '讲题原话'];
+let srTimer = null;
+
+function srOrder(children, depth) {
+  if (depth !== 0) return children;
+  const rank = (n) => { const i = ORIG_ORDER.indexOf(n.name); return i === -1 ? 99 : i; };
+  return children.slice().sort((a, b) => (rank(a) - rank(b)) || a.name.localeCompare(b.name));
+}
+
+async function loadOriginals() {
+  const st = state.orig;
+  await srLoadTree(ORIG_ROOT, $('#srTree'), 0);
+  if (!st.booted) {
+    st.booted = true;
+    (st.treeCache[ORIG_ROOT] || []).filter((n) => n.dir).forEach((n) => st.expanded.add(n.rel));
+    srRenderLevel(st.treeCache[ORIG_ROOT] || [], $('#srTree'), 0);
+  }
+  srRenderTabs();
+}
+
+async function srLoadTree(rel, container, depth) {
+  if (!container) return;
+  container.innerHTML = '<div style="padding:12px;font-size:12px;color:var(--text-3)">读取中…</div>';
+  try {
+    const d = await api('/api/fs?op=tree&path=' + encodeURIComponent(rel));
+    state.orig.treeCache[d.path] = d.children;
+    srRenderLevel(d.children, container, depth);
+  } catch (e) { container.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+}
+
+function srRenderLevel(children, container, depth) {
+  const st = state.orig;
+  if (!children.length) { container.innerHTML = ''; return; }
+  children = srOrder(children, depth);
+  container.innerHTML = children.map((n) => {
+    const pad = 8 + depth * 14;
+    const open = n.dir && st.expanded.has(n.rel);
+    return '<div class="tnode' + (n.dir ? ' is-dir' : '') + (open ? ' open' : '') + (st.activeRel === n.rel ? ' on' : '') +
+      '" data-rel="' + esc(n.rel) + '" data-dir="' + (n.dir ? 1 : 0) + '" data-name="' + esc(n.name) + '" style="padding-left:' + pad + 'px">' +
+      '<span class="twist">' + (n.dir ? (open ? '▾' : '▸') : '') + '</span>' +
+      '<span class="tname" title="' + esc(n.name) + '">' + esc(n.name) + '</span>' +
+      '</div><div class="tchildren" data-for="' + esc(n.rel) + '"' + (open ? '' : ' hidden') + '></div>';
+  }).join('');
+  children.forEach((n) => {
+    if (!n.dir || !st.expanded.has(n.rel)) return;
+    const wrap = container.querySelector('.tchildren[data-for="' + CSS.escape(n.rel) + '"]');
+    if (!wrap) return;
+    const cached = st.treeCache[n.rel];
+    if (cached) srRenderLevel(cached, wrap, depth + 1);
+    else srLoadTree(n.rel, wrap, depth + 1);
+  });
+}
+
+async function srToggleDir(node) {
+  const st = state.orig;
+  const rel = node.dataset.rel;
+  const wrap = node.nextElementSibling;
+  if (!wrap) return;
+  const tw = node.querySelector('.twist');
+  if (st.expanded.has(rel)) {
+    st.expanded.delete(rel); wrap.hidden = true; node.classList.remove('open'); if (tw) tw.textContent = '▸'; return;
+  }
+  st.expanded.add(rel);
+  if (!st.treeCache[rel]) await srLoadTree(rel, wrap, rel.split('/').filter(Boolean).length - 1);
+  wrap.hidden = false; node.classList.add('open'); if (tw) tw.textContent = '▾';
+}
+
+function srRenderTabs() {
+  const st = state.orig;
+  const box = $('#srTabs');
+  if (!st.tabs.length) { box.innerHTML = '<span style="font-size:12px;color:var(--text-3)">左侧选择原件文件</span>'; return; }
+  box.innerHTML = st.tabs.map((t) =>
+    '<div class="ftab' + (st.activeRel === t.rel ? ' on' : '') + '" data-rel="' + esc(t.rel) + '" title="' + esc(t.name) + '">' +
+      '<span class="ftab-name">' + esc(t.name) + '</span><button class="ftab-x" data-close="' + esc(t.rel) + '">×</button>' +
+    '</div>'
+  ).join('');
+}
+
+function srOpenFile(rel, name) {
+  const st = state.orig;
+  if (!st.tabs.some((t) => t.rel === rel)) st.tabs.push({ rel, name });
+  st.activeRel = rel;
+  srRenderTabs();
+  srPreview(rel);
+  $$('#srTree .tnode').forEach((n) => n.classList.toggle('on', n.dataset.rel === rel));
+}
+
+function srCloseTab(rel) {
+  const st = state.orig;
+  st.tabs = st.tabs.filter((t) => t.rel !== rel);
+  if (st.activeRel === rel) {
+    const last = st.tabs[st.tabs.length - 1];
+    st.activeRel = last ? last.rel : '';
+    if (last) { srRenderTabs(); srPreview(last.rel); return; }
+    cleanupPdf();
+    $('#srStageTitle').textContent = '预览';
+    $('#srActs').innerHTML = '';
+    $('#srStage').innerHTML = '<div class="empty"><b>只读原件库</b>左侧点开课本、试卷或错题原图，即可在这里直接预览。</div>';
+  }
+  srRenderTabs();
+}
+
+async function srPreview(rel) {
+  const box = $('#srStage');
+  const want = rel;
+  cleanupPdf();
+  box.innerHTML = '<div class="empty">读取中…</div>';
+  try {
+    const d = await api('/api/preview?path=' + encodeURIComponent(rel));
+    if (state.orig.activeRel !== want) return;
+    $('#srStageTitle').textContent = d.name;
+    $('#srActs').innerHTML =
+      '<button class="ghost-btn" data-sr-act="fullscreen">全屏</button>' +
+      '<button class="ghost-btn" data-sr-act="app" data-rel="' + esc(d.path) + '">默认程序</button>';
+    box.innerHTML = '';
+    box.appendChild(buildOrigStage(d));
+  } catch (e) { box.innerHTML = '<div class="empty">打开失败：' + esc(e.message) + '</div>'; }
+}
+
+async function srSearch(q) {
+  const st = state.orig;
+  const tree = $('#srTree');
+  q = (q || '').trim();
+  st.q = q;
+  if (!q) { await srLoadTree(ORIG_ROOT, tree, 0); return; }
+  tree.innerHTML = '<div style="padding:12px;font-size:12px;color:var(--text-3)">搜索中…</div>';
+  try {
+    const d = await api('/api/fs?op=search&q=' + encodeURIComponent(q));
+    if (st.q !== q) return;
+    const list = (d.results || []).filter((r) => r.rel.indexOf(ORIG_ROOT + '/') === 0);
+    if (!list.length) { tree.innerHTML = '<div class="empty" style="padding:20px 8px">无匹配原件</div>'; return; }
+    tree.innerHTML = list.map((e) => {
+      const folder = (e.folder || '').replace(/^原件\/?/, '') || '原件';
+      return '<div class="tnode' + (st.activeRel === e.rel ? ' on' : '') + '" data-rel="' + esc(e.rel) + '" data-dir="0" data-name="' + esc(e.name) + '" style="padding-left:8px">' +
+        '<span class="twist"></span><span class="tname">' + esc(e.name) + '<span class="thit-dir">' + esc(folder) + '</span></span></div>';
+    }).join('');
+  } catch (e) { tree.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+}
+
+/* ---------- 事件绑定 ---------- */
+function bindEvents() {
+  $('#s1Seg').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (!b) return;
+    state.step1.view = b.dataset.view;
+    renderStep1();
+  });
+  $('#s2Seg').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (!b) return;
+    state.step2.view = b.dataset.view;
+    renderStep2();
+  });
+  $('#s3Seg').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (!b) return;
+    state.step3.view = b.dataset.view;
+    renderStep3();
+  });
+  $('#s4Seg').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (!b) return;
+    state.step4.view = b.dataset.view;
+    renderStep4();
+  });
+  $('#s5Seg').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (!b) return;
+    state.step5.view = b.dataset.view;
+    renderStep5();
+  });
+  $('#skSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (!b) return;
+    state.skills.tab = b.dataset.skTab;
+    renderSkills();
+  });
+
+  $('#lrBack').addEventListener('click', () => closeCardReader());
+  $('#lrModes').addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (!b || b.disabled) return;
+    if (state.reader.activeId) openCardReader(state.reader.activeId, b.dataset.mode);
+  });
+  $('#lrActs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lr-act]');
+    if (!b) return;
+    if (b.dataset.lrAct === 'fullscreen') toggleFullscreen($('#lrStageWrap'));
+    if (b.dataset.lrAct === 'reveal') revealPath(b.dataset.rel);
+  });
+
+  $('#srTree').addEventListener('click', (e) => {
+    const node = e.target.closest('.tnode');
+    if (!node) return;
+    if (node.dataset.dir === '1') srToggleDir(node);
+    else srOpenFile(node.dataset.rel, node.dataset.name);
+  });
+  $('#srSearch').addEventListener('input', (e) => {
+    const v = e.target.value;
+    clearTimeout(srTimer);
+    srTimer = setTimeout(() => srSearch(v), 220);
+  });
+  $('#srRefresh').addEventListener('click', () => {
+    state.orig.treeCache = {};
+    state.orig.expanded = new Set();
+    srSearch($('#srSearch').value);
+  });
+  $('#srTabs').addEventListener('click', (e) => {
+    const x = e.target.closest('[data-close]');
+    if (x) { e.stopPropagation(); srCloseTab(x.dataset.close); return; }
+    const tab = e.target.closest('.ftab');
+    if (tab && state.orig.activeRel !== tab.dataset.rel) {
+      state.orig.activeRel = tab.dataset.rel;
+      srRenderTabs();
+      srPreview(tab.dataset.rel);
+      $$('#srTree .tnode').forEach((n) => n.classList.toggle('on', n.dataset.rel === tab.dataset.rel));
+    }
+  });
+  $('#srRevealOrig').addEventListener('click', () => revealPath('原件'));
+  $('#srActs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sr-act]');
+    if (!b) return;
+    if (b.dataset.srAct === 'fullscreen') toggleFullscreen($('#srStagePanel'));
+    if (b.dataset.srAct === 'app') openWithApp(b.dataset.rel);
+  });
+}
+
+async function boot() {
+  initShell();
+  bindEvents();
+  api('/api/study/skills').then((sk) => {
+    state.skills.data = sk;
+    const total = (sk.groups || []).reduce((acc, g) => acc + (g.items || []).length, 0);
+    $('#navSkillCount').textContent = total ? String(total) : '';
+  }).catch(() => {});
+
+  const hash = (location.hash || '').replace('#', '');
+  setModule(MODS.includes(hash) ? hash : 'home');
+  window.addEventListener('hashchange', () => {
+    const h = (location.hash || '').replace('#', '');
+    if (MODS.includes(h) && h !== state.module) setModule(h);
+  });
+}
+boot();
+</script>
+</body>
+</html>

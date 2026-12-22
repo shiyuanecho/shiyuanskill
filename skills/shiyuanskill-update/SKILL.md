@@ -1,7 +1,7 @@
 ---
 name: shiyuanskill-update
 description: |
-  shiyuanSkill 更新助手。用户说「更新 shiyuanskill」「升级 shiyuanskill」「把学习助理更新到最新版」「检查 shiyuanskill 更新」「学习助理有没有新版」或输入 /shiyuanskill-update 时使用。只更新 shiyuanecho/shiyuanskill 仓库内的 Skill 文件，绝不修改孩子的学习区档案与错题记录，也不动用户安装的其他 Skill。
+  shiyuanSkill 更新助手。用户说「更新 shiyuanskill」「升级 shiyuanskill」「把学习助理更新到最新版」「检查 shiyuanskill 更新」「学习助理有没有新版」或输入 /shiyuanskill-update 时使用。只更新 shiyuanecho/shiyuanskill 仓库内的 Skill 文件，绝不修改学习者的学习区档案与错题记录，也不动用户安装的其他 Skill。
   Check for updates or update shiyuanskill safely from GitHub (with automatic domestic mirror fallback) or from a local shiyuanskill.zip package.
 ---
 
@@ -55,10 +55,10 @@ description: |
   > 你的 shiyuanskill 已经是最新版（v{版本}），暂时不用更新。
 
 - **更新成功**：
-  > shiyuanskill 已经更新完成（v{旧版本} → v{新版本}）。本次更新内容：{简短说明}。孩子的学习区文件、错题本和配置都原封不动，没有被修改。你新开一次对话就能直接用上新版本。
+  > shiyuanskill 已经更新完成（v{旧版本} → v{新版本}）。本次更新内容：{简短说明}。学习者的学习区文件、错题本和配置都原封不动，没有被修改。你新开一次对话就能直接用上新版本。
 
 - **更新失败（网络不通 / 本地有未提交改动 / 权限不足）**：
-  > 这次没能更新成功：{用一句大白话说明原因}。放心，你原来的旧版本和孩子的学习记录都没有受任何影响。{给一句下一步做法，例如：如果网络暂时打不开 GitHub，可以稍后再试，或者拿到最新的 shiyuanskill.zip 后直接发给我，我帮你本地替换。}
+  > 这次没能更新成功：{用一句大白话说明原因}。放心，你原来的旧版本和学习者的学习记录都没有受任何影响。{给一句下一步做法，例如：如果网络暂时打不开 GitHub，可以稍后再试，或者拿到最新的 shiyuanskill.zip 后直接发给我，我帮你本地替换。}
 
 不要把整段终端堆栈直接甩给用户，除非用户主动要求查看详细日志。
 
