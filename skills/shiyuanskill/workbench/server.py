@@ -850,12 +850,22 @@ def parse_mastery(study_root):
     raw = _read_utf8(os.path.join(study_root, '档案', '掌握档位.md'))
     items = []
     counts = {t: 0 for t in MASTERY_TIERS}
+    recent_topics = []
+    today = datetime.date.today()
     tables = _parse_md_tables(raw)
     if tables:
         for r in tables[0]['rows']:
             tier = r.get('档位', '').strip()
             if tier in counts:
                 counts[tier] += 1
+            date_s = r.get('判定日期', '')
+            dm = re.search(r'(\d{4}-\d{2}-\d{2})', str(date_s or ''))
+            if dm:
+                try:
+                    if (today - datetime.date.fromisoformat(dm.group(1))).days <= 7:
+                        recent_topics.append(r.get('知识点', ''))
+                except ValueError:
+                    pass
             due_state, due_days = _due_status(r.get('下次检测', ''))
             items.append({
                 'topic': r.get('知识点', ''),
@@ -863,13 +873,19 @@ def parse_mastery(study_root):
                 'location': r.get('课本位置', ''),
                 'tier': tier,
                 'basis': r.get('依据', ''),
-                'date': r.get('判定日期', ''),
+                'date': date_s,
                 'nextReview': r.get('下次检测', ''),
                 'history': r.get('历史', ''),
                 'dueStatus': due_state,
                 'dueDays': due_days,
             })
-    return {'items': items, 'counts': counts, 'total': len(items)}
+    return {
+        'items': items,
+        'counts': counts,
+        'total': len(items),
+        'recentCount': len(recent_topics),
+        'recentTopics': [t for t in recent_topics if t],
+    }
 
 
 def _parse_ledger_file(path, archived=False):
@@ -889,7 +905,8 @@ def _parse_ledger_file(path, archived=False):
         entry = {
             'id': kid, 'archived': archived,
             'type': '', 'source': '', 'original': '', 'question': '',
-            'subjectGrade': '', 'topic': '', 'location': '',
+            'subjectGrade': '', 'questionType': '', 'difficulty': '', 'hintStatus': '',
+            'topic': '', 'location': '',
             'keyPoint': '', 'method': '', 'errorType': '', 'errorCategory': '',
             'stuckPoint': '', 'status': '', 'nextReview': '',
             'history': [], 'briefPath': '',
@@ -926,6 +943,10 @@ def _parse_ledger_file(path, archived=False):
                 entry['question'] = v
             elif k == '学科年级':
                 entry['subjectGrade'] = v
+            elif k == '题型':
+                entry['questionType'] = v
+            elif k == '难度':
+                entry['difficulty'] = v
             elif k == '知识点':
                 entry['topic'] = v
             elif k == '课本位置':
@@ -942,6 +963,8 @@ def _parse_ledger_file(path, archived=False):
                         break
             elif k == '卡点':
                 entry['stuckPoint'] = v
+            elif k == '提示情况':
+                entry['hintStatus'] = v
             elif k == '状态':
                 entry['status'] = v
             elif k == '下次复习':
@@ -1005,6 +1028,50 @@ def _parse_step(val):
     if not date and not note and raw not in ('已做', '已完成', '完成', '是', '✓'):
         note = raw
     return {'done': True, 'skipped': False, 'date': date, 'note': note, 'raw': raw}
+
+
+def parse_test_scores(study_root):
+    """读取 档案/测验记录.md，按日期升序换算百分比，供工作台进步趋势图展示。"""
+    raw = _read_utf8(os.path.join(study_root, '档案', '测验记录.md'))
+    items = []
+    subjects = []
+    tables = _parse_md_tables(raw)
+    if tables:
+        for r in tables[0]['rows']:
+            date_s = (r.get('日期') or '').strip()
+            subj = (r.get('学科') or '综合').strip()
+            title = (r.get('测验名称') or r.get('名称') or '').strip()
+            s_raw = (r.get('得分') or '').strip()
+            t_raw = (r.get('满分') or '').strip()
+            if not s_raw or not t_raw:
+                continue
+            try:
+                score = float(re.sub(r'[^\d.]', '', s_raw))
+                total = float(re.sub(r'[^\d.]', '', t_raw))
+                if total <= 0:
+                    continue
+                pct = round(score / total * 100, 1)
+            except ValueError:
+                continue
+            diff_ch = (r.get('难度变化') or '').strip()
+            stretch = (r.get('拓展题') or '').strip()
+            note = (r.get('备注') or '').strip()
+            items.append({
+                'date': date_s,
+                'subject': subj,
+                'title': title or date_s,
+                'score': score,
+                'total': total,
+                'pct': pct,
+                'difficultyUp': ('提升' in diff_ch or '提高' in diff_ch or '加难' in diff_ch),
+                'difficultyNote': diff_ch,
+                'stretch': stretch,
+                'note': note,
+            })
+            if subj and subj not in subjects:
+                subjects.append(subj)
+    items.sort(key=lambda x: x['date'])
+    return {'items': items, 'subjects': subjects}
 
 
 def parse_progress(study_root):
@@ -2638,8 +2705,9 @@ class Handler(BaseHTTPRequestHandler):
         mastery = parse_mastery(sr)
         checklist = parse_checklist(sr)
         student = parse_student(sr)
+        scores = parse_test_scores(sr)
         return {'ok': True, 'textbooks': textbooks, 'progress': progress,
-                'mastery': mastery, 'checklist': checklist, 'student': student}
+                'mastery': mastery, 'checklist': checklist, 'student': student, 'scores': scores}
 
     def api_study_ledger(self):
         sr = _study_root()

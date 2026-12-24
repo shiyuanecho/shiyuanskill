@@ -101,7 +101,7 @@ def export_pdf(html_path: pathlib.Path, pdf_path: pathlib.Path) -> bool:
 
     print(
         "[提示] 当前环境未检测到可用于自动导出 PDF 的 Chromium/Chrome，已保留可打印 HTML；"
-        "用浏览器打开后点右上角「打印 / 存为 PDF」即可直接保存 A4 PDF。",
+        "用浏览器打开这份 HTML 后直接打印，即可保存 A4 PDF。",
         file=sys.stderr,
     )
     return False
@@ -847,7 +847,6 @@ body {{
 <body{cls_attr}>
 <div class="top-bar">
   {toolbar_extra}
-  <button type="button" class="tb-btn primary" onclick="window.print()">打印 / 存为 PDF</button>
 </div>
 <div class="pages-wrap">
 {body_html}

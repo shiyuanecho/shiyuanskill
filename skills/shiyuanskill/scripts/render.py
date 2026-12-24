@@ -1501,9 +1501,6 @@ hr {{ border: none; border-top: 1px solid var(--line); margin: 18px 0; }}
     {badge}
     <div class="tool-bar">
       <button type="button" class="tool-btn tts-ctrl" id="ttsRateBtn" style="display:none" onclick="toggleTtsRate(this)">美音：正常</button>
-      <button type="button" class="tool-btn" onclick="resetCardState()">清空重做</button>
-      <button type="button" class="tool-btn copy-btn" onclick="copyResultForAI(this)">复制结果发给 AI</button>
-      <button type="button" class="tool-btn primary" onclick="window.print()">打印 / 存为 PDF</button>
     </div>
   </div>
   <div class="head-center">

@@ -126,7 +126,7 @@ input, select { font-family: var(--font); }
 .nav-item:hover { background: var(--bg-hover); color: var(--text); }
 .nav-item.active { background: var(--bg-card); color: var(--text); font-weight: 620; box-shadow: var(--shadow); }
 .nav-label { flex: 1; }
-.nav-count { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.nav-count { display: none; }
 #sidebar.collapsed .nav-item { justify-content: center; padding: 0; }
 #sidebar.collapsed .nav-label, #sidebar.collapsed .nav-count, #sidebar.collapsed .nav-group-label { display: none; }
 
@@ -409,6 +409,45 @@ input, select { font-family: var(--font); }
 .sk-pill.meta { background: rgba(180, 83, 9, .12); color: var(--amber, #b45309); }
 .sk-desc { font-size: 12.5px; color: var(--text-2); line-height: 1.55; }
 .sk-row-acts { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+/* 知识点四级分布条 & 错题勾选组卷 */
+.m-dist-card { margin-bottom: 14px; }
+.m-dist-track {
+  display: flex; height: 10px; border-radius: 99px; overflow: hidden;
+  background: var(--bg-subtle); margin: 10px 0 12px; gap: 2px;
+}
+.m-seg { height: 100%; transition: width .25s; }
+.m-seg.t1 { background: #e06c65; }
+.m-seg.t2 { background: #d9822b; }
+.m-seg.t3 { background: #0066cc; }
+.m-seg.t4 { background: #1e7a52; }
+.m-dist-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--text-2); }
+.m-leg-item { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.m-leg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.mk-pick { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; margin: 2px 4px 0 0; }
+.compose-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; margin-bottom: 12px; border-radius: 10px;
+  background: var(--accent-soft); border: 1px solid rgba(0, 102, 204, .2);
+  font-size: 13px; color: var(--text);
+}
+.trend-chart {
+  display: flex; align-items: flex-end; gap: 16px; height: 190px;
+  padding: 20px 12px 8px; border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.trend-col {
+  flex: 1; min-width: 68px; max-width: 110px; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px;
+}
+.trend-pct { font-size: 12px; font-weight: 640; color: var(--text); font-variant-numeric: tabular-nums; }
+.trend-bar {
+  width: 34px; border-radius: 6px 6px 2px 2px; background: var(--accent);
+  min-height: 6px; transition: height .25s;
+}
+.trend-bar.up { background: #1e7a52; }
+.trend-lbl { font-size: 11.5px; color: var(--text-2); text-align: center; line-height: 1.3; }
+.trend-up-tag { font-size: 10.5px; color: var(--amber); font-weight: 600; }
 
 /* ========== 2. 学习（课次三态进度 + 全部卡片 + 掌握情况） ========== */
 .thin-track { height: 5px; border-radius: 99px; background: var(--bg-subtle); overflow: hidden; margin-top: 10px; }
@@ -900,7 +939,7 @@ const state = {
   reader: { active: false, activeId: '', mode: '' },
   step1: { view: 'diag_full', selectedId: '', mode: '', tierFilter: '' },
   step2: { view: 'preview', selectedId: '', mode: '', tbIdx: 0 },
-  step3: { view: 'tutor', selectedId: '', mode: '', scope: 'active', errFilter: '', q: '' },
+  step3: { view: 'tutor', selectedId: '', mode: '', scope: 'active', errFilter: '', diffFilter: '', q: '', selectedIds: [] },
   step4: { view: 'drill', selectedId: '', mode: '' },
   step5: { view: 'plan', selectedId: '', mode: '' },
   skills: { tab: '', data: null },
@@ -1452,6 +1491,7 @@ const STEP_TABS = {
       cmd: '$shiyuanskill 把学习者平时反复做错的地方整理成一页考前避坑自查卡',
     },
     { id: 'mastery', label: '知识点掌握', type: 'mastery' },
+    { id: 'trend', label: '进步趋势', type: 'trend' },
   ],
   step2: [
     {
@@ -1528,12 +1568,11 @@ function getTabCount(tab) {
 function renderStepTabs(stepKey, segSel) {
   const tabs = STEP_TABS[stepKey] || [];
   const cur = state[stepKey].view;
-  $(segSel).innerHTML = tabs.map((t) => {
-    const cnt = getTabCount(t);
-    return '<button class="seg-btn' + (cur === t.id ? ' on' : '') + '" data-view="' + esc(t.id) + '">' +
-      esc(t.label) + (cnt ? ' (' + cnt + ')' : '') +
-    '</button>';
-  }).join('');
+  $(segSel).innerHTML = tabs.map((t) =>
+    '<button class="seg-btn' + (cur === t.id ? ' on' : '') + '" data-view="' + esc(t.id) + '">' +
+      esc(t.label) +
+    '</button>'
+  ).join('');
 }
 
 async function renderSplitPreview(stageEl, headTitleEl, modesEl, actsEl, o, preferredMode, onModeChange) {
@@ -1675,25 +1714,90 @@ function renderStepView(stepKey, segSel, bodySel) {
   }
 
   if (tab.type === 'mastery') {
-    const mastery = (state.map && state.map.mastery) || { items: [], counts: {} };
+    const mastery = (state.map && state.map.mastery) || { items: [], counts: {}, recentCount: 0, recentTopics: [] };
     const tf = st.tierFilter || '';
     const list = tf ? mastery.items.filter((x) => x.tier === tf) : mastery.items;
+    const summaryText = ['见过', '会做', '会变', '讲得出'].map((t) => tierLabel(t) + ' ' + (mastery.counts[t] || 0)).join(' · ');
     const filterHtml = '<div class="filter-row">' +
-      [''].concat(['见过', '会做', '会变', '讲得出']).map((t) => {
-        const n = t ? (mastery.counts[t] || 0) : mastery.items.length;
-        return '<button class="chip-btn' + (tf === t ? ' on' : '') + '" data-tier="' + esc(t) + '">' + (t ? tierLabel(t) : '全部') + ' ' + n + '</button>';
-      }).join('') + '</div>';
-    const rowsHtml = list.length ? '<div class="card"><div class="sk-list">' + list.map((it) =>
-      '<div class="sk-row"><div class="sk-row-main">' +
-        '<div class="sk-row-head"><span class="sk-title">' + esc(it.topic) + '</span>' +
-          '<span class="sk-pill">' + esc(tierLabel(it.tier) || '未评估') + '</span>' +
-          (it.location ? '<span style="font-size:12px;color:var(--text-3)">' + esc(it.location) + '</span>' : '') +
-        '</div>' +
-        (it.basis ? '<div class="sk-desc">' + esc(cleanDisplay(it.basis)) + '</div>' : '') +
-      '</div><div class="sk-row-acts"><span class="card-meta">' + esc(dueText(it.dueStatus, it.dueDays, it.nextReview)) + '</span></div></div>'
-    ).join('') + '</div></div>' : '<div class="card"><div class="empty">当前筛选下暂无知识点掌握记录。</div></div>';
-    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + filterHtml + rowsHtml + '</div></div>';
-    $$('[data-tier]', box).forEach((b) => b.addEventListener('click', () => { st.tierFilter = b.dataset.tier; renderStepView(stepKey, segSel, bodySel); }));
+      [''].concat(['见过', '会做', '会变', '讲得出']).map((t) =>
+        '<button class="chip-btn' + (tf === t ? ' on' : '') + '" data-tier="' + esc(t) + '">' + (t ? tierLabel(t) : '全部') + '</button>'
+      ).join('') +
+      '<span style="flex:1"></span>' +
+      '<button class="skill-btn" data-copy-skill="$shiyuanskill 帮我做一次全面学情诊断，更新当前各知识点的掌握情况">补充评估（复制口令）</button>' +
+    '</div>';
+    const cardHtml = '<div class="card">' +
+      '<div class="card-head"><span class="card-title">知识点掌握</span><span class="card-meta">' + esc(summaryText) + '</span></div>' +
+      (list.length
+        ? '<div class="sk-list">' + list.map((it) =>
+            '<div class="sk-row"><div class="sk-row-main">' +
+              '<div class="sk-row-head"><span class="sk-title">' + esc(it.topic) + '</span>' +
+                '<span class="sk-pill">' + esc(tierLabel(it.tier) || '未评估') + '</span>' +
+                (it.location ? '<span style="font-size:12px;color:var(--text-3)">' + esc(it.location) + '</span>' : '') +
+                (it.nextReview ? '<span style="font-size:12px;color:var(--amber)">' + esc(dueText(it.dueStatus, it.dueDays, it.nextReview)) + '</span>' : '') +
+              '</div>' +
+              (it.basis ? '<div class="sk-desc">' + esc(cleanDisplay(it.basis)) + '</div>' : '') +
+            '</div><div class="sk-row-acts">' +
+              '<button class="skill-btn" data-copy-skill="$shiyuanskill 请针对「' + esc(it.topic) + '」出 2 道变式题帮我巩固复测">出题巩固</button>' +
+              '<button class="text-btn" data-copy-skill="$shiyuanskill 请把「' + esc(it.topic) + '」重新讲透，再出 1 道验收题">重新讲透</button>' +
+            '</div></div>'
+          ).join('') + '</div>'
+        : '<div class="empty" style="padding:24px 0">当前筛选下暂无知识点掌握记录。</div>') +
+    '</div>';
+    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + filterHtml + cardHtml + '</div></div>';
+    $$('[data-tier]', box).forEach((b) => b.addEventListener('click', () => {
+      st.tierFilter = (st.tierFilter === b.dataset.tier && b.dataset.tier !== '') ? '' : b.dataset.tier;
+      renderStepView(stepKey, segSel, bodySel);
+    }));
+    return;
+  }
+
+  if (tab.type === 'trend') {
+    const scores = (state.map && state.map.scores) || { items: [], subjects: [] };
+    const subj = st.trendSubj || '';
+    const list = subj ? scores.items.filter((x) => x.subject === subj) : scores.items;
+    const filterHtml = '<div class="filter-row">' +
+      [''].concat(scores.subjects || []).map((s) =>
+        '<button class="chip-btn' + (subj === s ? ' on' : '') + '" data-tsubj="' + esc(s) + '">' + esc(s || '全部学科') + '</button>'
+      ).join('') +
+      '<span style="flex:1"></span>' +
+      '<button class="skill-btn" data-copy-skill="$shiyuanskill 请按本周学过的内容给我出一份周末小测，附 1 道单独计分的拓展题，测完帮我记进测验记录">发起周末小测（复制口令）</button>' +
+    '</div>';
+
+    let bodyHtml = '';
+    if (list.length < 2) {
+      const tip = list.length === 1
+        ? '目前只记录了 1 次测验（' + esc(list[0].title) + '：' + list[0].pct + '%），至少有 2 次测验记录后会自动画出前后进步趋势图，避免样本太少造成误判。'
+        : '还没有测验得分记录。做完周末小测、单元摸底或试卷分析后，智能体会自动把得分记进「档案/测验记录.md」，在这里按日期画出前后进步趋势图。';
+      bodyHtml = '<div class="card"><div class="card-head"><span class="card-title">进步趋势</span><span class="card-meta">按百分比换算 · 标出难度提升</span></div>' +
+        '<div class="empty" style="padding:28px 16px">' + tip + '</div></div>';
+    } else {
+      const barsHtml = list.map((it) => {
+        const h = Math.max(6, Math.round(it.pct));
+        return '<div class="trend-col" title="' + esc(it.title + '：' + it.score + '/' + it.total + (it.note ? ' · ' + it.note : '')) + '">' +
+          (it.difficultyUp ? '<span class="trend-up-tag">难度↑</span>' : '') +
+          '<span class="trend-pct">' + it.pct + '%</span>' +
+          '<div class="trend-bar' + (it.difficultyUp ? ' up' : '') + '" style="height:' + h + '%"></div>' +
+          '<div class="trend-lbl">' + esc(it.date.slice(5) || it.date) + '<br>' + esc(it.title.slice(0, 6)) + '</div>' +
+        '</div>';
+      }).join('');
+      const rowsHtml = list.slice().reverse().map((it) =>
+        '<div class="sk-row"><div class="sk-row-main">' +
+          '<div class="sk-row-head"><span class="sk-title">' + esc(it.title) + '</span>' +
+            '<span class="sk-pill">' + esc(it.subject) + '</span>' +
+            (it.difficultyUp ? '<span class="sk-pill meta">难度提升</span>' : '') +
+            (it.stretch && it.stretch !== '—' ? '<span style="font-size:12px;color:var(--text-3)">拓展题：' + esc(it.stretch) + '</span>' : '') +
+          '</div>' +
+          (it.note ? '<div class="sk-desc">' + esc(it.note) + '</div>' : '') +
+        '</div><div class="sk-row-acts"><span class="card-meta">' + esc(it.date) + ' · ' + it.score + '/' + it.total + '（' + it.pct + '%）</span></div></div>'
+      ).join('');
+      bodyHtml = '<div class="card">' +
+        '<div class="card-head"><span class="card-title">进步趋势</span><span class="card-meta">共 ' + list.length + ' 次测验 · 绿色柱表示当次难度提升</span></div>' +
+        '<div class="trend-chart">' + barsHtml + '</div>' +
+        '<div class="sk-list" style="margin-top:8px">' + rowsHtml + '</div>' +
+      '</div>';
+    }
+    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + filterHtml + bodyHtml + '</div></div>';
+    $$('[data-tsubj]', box).forEach((b) => b.addEventListener('click', () => { st.trendSubj = b.dataset.tsubj; renderStepView(stepKey, segSel, bodySel); }));
     return;
   }
 
@@ -1770,27 +1874,57 @@ function renderStepView(stepKey, segSel, bodySel) {
     const q = (st.q || '').trim().toLowerCase();
     const list = base.filter((it) => {
       if (st.errFilter && it.errorCategory !== st.errFilter) return false;
-      if (q && ![it.question, it.topic, it.stuckPoint, it.method, it.errorType, it.status, it.location].join(' ').toLowerCase().includes(q)) return false;
+      if (st.diffFilter && !(it.difficulty || '').includes(st.diffFilter)) return false;
+      if (q && ![it.question, it.topic, it.stuckPoint, it.method, it.errorType, it.questionType, it.difficulty, it.status, it.location].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
+    const selSet = new Set(st.selectedIds || []);
+    const pickedItems = base.filter((it) => selSet.has(it.id));
     const toolbar = '<div class="filter-row">' +
       '<div class="seg" id="mkScopeSeg">' +
-        '<button class="seg-btn' + (scope === 'active' ? ' on' : '') + '" data-mk-scope="active">待巩固 (' + (d.stats.pending || 0) + ')</button>' +
-        '<button class="seg-btn' + (scope === 'archived' ? ' on' : '') + '" data-mk-scope="archived">已掌握 (' + (d.stats.mastered || 0) + ')</button>' +
+        '<button class="seg-btn' + (scope === 'active' ? ' on' : '') + '" data-mk-scope="active">待巩固</button>' +
+        '<button class="seg-btn' + (scope === 'archived' ? ' on' : '') + '" data-mk-scope="archived">已掌握</button>' +
       '</div>' +
       '<select class="field-select" id="mkErrSel">' +
         ['', '概念', '步骤', '读题', '计算', '选法', '规范', '策略'].map((v) =>
           '<option value="' + v + '"' + (st.errFilter === v ? ' selected' : '') + '>' + (v || '全部错因') + '</option>'
         ).join('') +
       '</select>' +
-      '<input class="field-input" id="mkQInput" value="' + esc(st.q || '') + '" placeholder="搜题目、知识点、错因…" style="width:210px">' +
+      '<select class="field-select" id="mkDiffSel">' +
+        ['', '基础', '中档', '拔高'].map((v) =>
+          '<option value="' + v + '"' + (st.diffFilter === v ? ' selected' : '') + '>' + (v || '全部难度') + '</option>'
+        ).join('') +
+      '</select>' +
+      '<input class="field-input" id="mkQInput" value="' + esc(st.q || '') + '" placeholder="搜题目、知识点、题型…" style="width:190px">' +
+      '<span style="flex:1"></span>' +
+      (list.length ? '<button class="ghost-btn" id="mkSelAllBtn">' + (pickedItems.length === list.length && list.length ? '取消全选' : '全选当前') + '</button>' : '') +
     '</div>';
+
+    let composeBar = '';
+    if (pickedItems.length) {
+      const desc = pickedItems.map((it) => it.id + '（' + (it.topic || cleanDisplay(it.question || '').slice(0, 14)) + '）').join('、');
+      const composeCmd = '$shiyuanskill 请围绕我勾选的这 ' + pickedItems.length + ' 道错题（' + desc + '），每道题各配 2 道针对真实错因的同源变式题，组成一张白底 A4 巩固练习卷。';
+      composeBar = '<div class="compose-bar">' +
+        '<span>已勾选 <b>' + pickedItems.length + '</b> 道错题</span>' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+          '<button class="text-btn" id="mkClearSel">清空勾选</button>' +
+          '<button class="skill-btn" data-copy-skill="' + esc(composeCmd) + '">一键勾选组卷（复制口令到智能体）</button>' +
+        '</div>' +
+      '</div>';
+    }
+
     const listHtml = list.length ? '<div class="card"><div class="sk-list">' + list.map((it) => {
       const meta = [it.subjectGrade, it.errorType, it.status ? tierLabel(it.status) : '', dueText(it.dueStatus, it.dueDays, it.nextReview)].filter(Boolean).join(' · ');
       const skillText = '带我复习错题：' + (it.question || it.topic || '');
-      return '<div class="sk-row">' +
+      const checked = selSet.has(it.id) ? ' checked' : '';
+      return '<div class="sk-row" style="align-items:flex-start">' +
+        '<input type="checkbox" class="mk-pick" data-mk-pick="' + esc(it.id) + '"' + checked + ' title="勾选用于一键组卷">' +
         '<div class="sk-row-main">' +
-          '<div class="sk-row-head"><span class="sk-title">' + esc(cleanDisplay(it.question || it.topic || '（未填题干）')) + '</span></div>' +
+          '<div class="sk-row-head"><span class="sk-title">' + esc(cleanDisplay(it.question || it.topic || '（未填题干）')) + '</span>' +
+            (it.questionType ? '<span class="sk-pill">' + esc(it.questionType) + '</span>' : '') +
+            (it.difficulty ? '<span class="sk-pill meta">' + esc(it.difficulty) + '</span>' : '') +
+            (it.hintStatus ? '<span class="sk-pill' + (it.hintStatus.includes('提示') ? ' meta' : '') + '">' + esc(it.hintStatus.split('（')[0]) + '</span>' : '') +
+          '</div>' +
           '<div class="sk-desc">错在哪：' + esc(cleanDisplay(it.stuckPoint || '待确认')) + (it.method ? ' ｜ 解法：' + esc(it.method) : '') + '</div>' +
           '<div style="font-size:11.5px;color:var(--text-3)">' + esc(meta) + '</div>' +
         '</div>' +
@@ -1800,15 +1934,33 @@ function renderStepView(stepKey, segSel, bodySel) {
         '</div>' +
       '</div>';
     }).join('') + '</div></div>' : '<div class="card"><div class="empty">当前筛选下没有错题记录。</div></div>';
-    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + toolbar + listHtml + '</div></div>';
+    box.innerHTML = '<div class="step-scroll"><div class="step-scroll-inner">' + toolbar + composeBar + listHtml + '</div></div>';
     $('#mkScopeSeg', box).onclick = (e) => {
       const b = e.target.closest('[data-mk-scope]');
       if (!b) return;
       st.scope = b.dataset.mkScope;
+      st.selectedIds = [];
       renderStepView(stepKey, segSel, bodySel);
     };
     $('#mkErrSel', box).onchange = (e) => { st.errFilter = e.target.value; renderStepView(stepKey, segSel, bodySel); };
+    $('#mkDiffSel', box).onchange = (e) => { st.diffFilter = e.target.value; renderStepView(stepKey, segSel, bodySel); };
     $('#mkQInput', box).oninput = (e) => { st.q = e.target.value; renderStepView(stepKey, segSel, bodySel); };
+    if ($('#mkSelAllBtn', box)) {
+      $('#mkSelAllBtn', box).onclick = () => {
+        st.selectedIds = (pickedItems.length === list.length) ? [] : list.map((x) => x.id);
+        renderStepView(stepKey, segSel, bodySel);
+      };
+    }
+    if ($('#mkClearSel', box)) {
+      $('#mkClearSel', box).onclick = () => { st.selectedIds = []; renderStepView(stepKey, segSel, bodySel); };
+    }
+    $$('[data-mk-pick]', box).forEach((cb) => cb.addEventListener('change', () => {
+      const next = new Set(st.selectedIds || []);
+      if (cb.checked) next.add(cb.dataset.mkPick);
+      else next.delete(cb.dataset.mkPick);
+      st.selectedIds = Array.from(next);
+      renderStepView(stepKey, segSel, bodySel);
+    }));
     $$('[data-open-brief]', box).forEach((b) => b.addEventListener('click', () => openBriefDrawer(b.dataset.openBrief, b.dataset.title)));
     return;
   }
@@ -1940,16 +2092,14 @@ function renderSkills() {
   const tools = sk.localTools || [];
   const curTab = state.skills.tab;
 
-  // 顶部切换按钮：每个模块一个按钮 + 工具开发
+  // 顶部切换按钮：每个模块一个按钮 + 工具开发（统一不显示数字）
   const segBtns = groups.map((g) =>
     '<button class="seg-btn' + (curTab === g.id ? ' on' : '') + '" data-sk-tab="' + esc(g.id) + '">' +
-      esc(g.name) + ' (' + (g.items || []).length + ')' +
+      esc(g.name) +
     '</button>'
   );
   segBtns.push(
-    '<button class="seg-btn' + (curTab === 'tools' ? ' on' : '') + '" data-sk-tab="tools">' +
-      '工具开发 (' + tools.length + ')' +
-    '</button>'
+    '<button class="seg-btn' + (curTab === 'tools' ? ' on' : '') + '" data-sk-tab="tools">工具开发</button>'
   );
   $('#skSeg').innerHTML = segBtns.join('');
 
