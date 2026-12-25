@@ -17,7 +17,7 @@
 请按下面顺序帮我装好：
 1. 优先运行 npx skills add shiyuanecho/shiyuanskill 安装；
 2. 如果 npx 跑不通或连不上 GitHub，请改用 git clone 克隆仓库（官方地址 https://github.com/shiyuanecho/shiyuanskill.git ，连不上可试国内镜像 https://gitclone.com/github.com/shiyuanecho/shiyuanskill.git 或 https://kkgithub.com/shiyuanecho/shiyuanskill.git），把里面 skills/ 下的 shiyuanskill、study-material、study-worksheet、study-tool-builder、shiyuanskill-update 五个文件夹装到你的 Skill 目录；
-3. 装好后告诉我一声，我直接开始用。
+3. 装好后帮我检查本地有没有建「学习区」文件夹（~/.shiyuanskill/config.json）；如果还没建，先问我要不要建在桌面「学习区」（或我指定的位置），建好后再问我要不要顺手打开本地学习工作台。
 ```
 
 装好后**新开一次对话**，像平时说话一样发作业、错题或课本照片就能直接用。
