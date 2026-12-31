@@ -1,0 +1,78 @@
+{
+  "updated_at": "2026-12-31",
+  "count": 8,
+  "outlines": [
+    {
+      "file": "数学-三年级上册-人教版.md",
+      "stage": "小学",
+      "grade": 3,
+      "volume": "上册",
+      "subject": "数学",
+      "edition": "人教版",
+      "bytes": 16429
+    },
+    {
+      "file": "数学-三年级下册-人教版.md",
+      "stage": "小学",
+      "grade": 3,
+      "volume": "下册",
+      "subject": "数学",
+      "edition": "人教版",
+      "bytes": 15181
+    },
+    {
+      "file": "数学-二年级上册-人教版.md",
+      "stage": "小学",
+      "grade": 2,
+      "volume": "上册",
+      "subject": "数学",
+      "edition": "人教版",
+      "bytes": 15456
+    },
+    {
+      "file": "数学-二年级下册-人教版.md",
+      "stage": "小学",
+      "grade": 2,
+      "volume": "下册",
+      "subject": "数学",
+      "edition": "人教版",
+      "bytes": 14337
+    },
+    {
+      "file": "英语-三年级上册-人教版 PEP（三年级起点）.md",
+      "stage": "小学",
+      "grade": 3,
+      "volume": "上册",
+      "subject": "英语",
+      "edition": "人教版 PEP（三年级起点）",
+      "bytes": 11633
+    },
+    {
+      "file": "英语-三年级下册-人教版 PEP（三年级起点）.md",
+      "stage": "小学",
+      "grade": 3,
+      "volume": "下册",
+      "subject": "英语",
+      "edition": "人教版 PEP（三年级起点）",
+      "bytes": 11540
+    },
+    {
+      "file": "语文-三年级上册-统编版.md",
+      "stage": "小学",
+      "grade": 3,
+      "volume": "上册",
+      "subject": "语文",
+      "edition": "统编版",
+      "bytes": 16990
+    },
+    {
+      "file": "语文-三年级下册-统编版.md",
+      "stage": "小学",
+      "grade": 3,
+      "volume": "下册",
+      "subject": "语文",
+      "edition": "统编版",
+      "bytes": 17098
+    }
+  ]
+}

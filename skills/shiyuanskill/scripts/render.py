@@ -194,20 +194,36 @@ def inline(s: str) -> str:
 
 def parse_frontmatter(md: str) -> tuple[dict[str, str], str]:
     lines = md.split("\n")
-    if len(lines) < 3 or lines[0].strip() != "---":
-        return {}, md
-    meta: dict[str, str] = {}
-    end = -1
-    for idx in range(1, min(len(lines), 30)):
-        if lines[idx].strip() == "---":
-            end = idx
+    if len(lines) >= 3 and lines[0].strip() == "---":
+        meta: dict[str, str] = {}
+        end = -1
+        for idx in range(1, min(len(lines), 30)):
+            if lines[idx].strip() == "---":
+                end = idx
+                break
+            m = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", lines[idx].strip())
+            if m:
+                meta[m.group(1).strip().lower()] = m.group(2).strip()
+        if end != -1:
+            return meta, "\n".join(lines[end + 1:])
+
+    # 容错：若文件开头漏写 ---，但连续出现已知元信息键（kind/meta/subtitle/footer-*），也正常解析
+    known_keys = {"kind", "meta", "subtitle", "footer-left", "footer-right"}
+    meta = {}
+    idx = 0
+    while idx < min(len(lines), 10):
+        s = lines[idx].strip()
+        if not s:
             break
-        m = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", lines[idx].strip())
-        if m:
+        m = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", s)
+        if m and m.group(1).strip().lower() in known_keys:
             meta[m.group(1).strip().lower()] = m.group(2).strip()
-    if end == -1:
-        return {}, md
-    return meta, "\n".join(lines[end + 1:])
+            idx += 1
+        else:
+            break
+    if meta:
+        return meta, "\n".join(lines[idx:]).lstrip("\n")
+    return {}, md
 
 
 def parse_table(lines: list[str]) -> str:
@@ -218,29 +234,101 @@ def parse_table(lines: list[str]) -> str:
         head, body = None, rows
 
     check_cols: set[int] = set()
+    compact_cols: set[int] = set()
+    short_heads = ("题号", "分值", "满分", "得分", "失分", "扣分", "得分率", "题数", "对错", "状态", "分钟", "日期", "选项", "数值", "档位", "结果")
+    ncols = max((len(r) for r in ([head] if head else []) + body), default=0)
     if head:
         for ci, h in enumerate(head):
             if any(k in h for k in ("完成", "打卡", "是否", "勾选")):
                 check_cols.add(ci)
+            if any(k in h for k in short_heads):
+                compact_cols.add(ci)
+    for ci in range(ncols):
+        if ci in compact_cols or ci in check_cols:
+            continue
+        col_vals = [r[ci] for r in body if ci < len(r) and r[ci].strip()]
+        if col_vals and all(len(re.sub(r"[`*_\[\]]", "", v)) <= 8 for v in col_vals):
+            compact_cols.add(ci)
 
     out = ['<div class="tw"><table>']
     if head:
-        out.append("<thead><tr>" + "".join(f"<th>{inline(c)}</th>" for c in head) + "</tr></thead>")
+        ths = []
+        for ci, c in enumerate(head):
+            cls = ' class="col-c"' if (ci in compact_cols or ci in check_cols) else ' class="col-l"'
+            ths.append(f"<th{cls}>{inline(c)}</th>")
+        out.append("<thead><tr>" + "".join(ths) + "</tr></thead>")
     out.append("<tbody>")
     for r in body:
         has_empty = any(c == "" for c in r[1:]) if len(r) > 1 else False
         cls = ' class="write-row"' if has_empty else ""
         cells = []
         for ci, c in enumerate(r):
+            c_cls = ' class="col-c"' if (ci in compact_cols or ci in check_cols) else ' class="col-l"'
             if c:
-                cells.append(f"<td>{inline(c)}</td>")
+                cells.append(f"<td{c_cls}>{inline(c)}</td>")
             elif ci in check_cols:
-                cells.append('<td class="check-cell" role="checkbox" aria-checked="false" tabindex="0">☐</td>')
+                cells.append('<td class="check-cell col-c" role="checkbox" aria-checked="false" tabindex="0">☐</td>')
             else:
-                cells.append('<td class="edit-cell" contenteditable="true" spellcheck="false"></td>')
+                cells.append(f'<td class="edit-cell{(" col-c" if ci in compact_cols else " col-l")}" contenteditable="true" spellcheck="false"></td>')
         out.append(f"<tr{cls}>{''.join(cells)}</tr>")
     out.append("</tbody></table></div>")
     return "".join(out)
+
+
+def render_qcard(buf: list[str], arg: str) -> str:
+    """逐题深度拆解卡：把长解法与多问从窄表格解放成高可读性卡片。
+    语法：:::qcard 题号｜扣分/分值｜错因标签｜知识点
+    正文每行 `- 标签：内容`，缩进子行或紧跟的 `（1）` 子步自动换行对齐展示。
+    """
+    sep = "｜" if "｜" in arg else ("|" if "|" in arg else "")
+    parts = [p.strip() for p in arg.split(sep)] if sep else ([arg.strip()] if arg.strip() else [])
+    q_num = parts[0] if len(parts) >= 1 else "错题拆解"
+    q_score = parts[1] if len(parts) >= 2 else ""
+    q_tag = parts[2] if len(parts) >= 3 else ""
+    q_topic = parts[3] if len(parts) >= 4 else ""
+
+    rows: list[tuple[str, list[str]]] = []
+    for raw in buf:
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        is_sub = raw.startswith("  ") or raw.startswith("\t")
+        if not is_sub and re.match(r"^[-*]\s+", stripped):
+            item = re.sub(r"^[-*]\s+", "", stripped)
+            m = re.match(r"^([^：:]{1,10})[：:]\s*(.*)$", item)
+            if m:
+                rows.append((m.group(1).strip(), [m.group(2).strip()] if m.group(2).strip() else []))
+            else:
+                rows.append(("", [item]))
+        else:
+            sub_txt = re.sub(r"^[-*]\s+", "", stripped)
+            if rows:
+                rows[-1][1].append(sub_txt)
+            else:
+                rows.append(("", [sub_txt]))
+
+    head_bits = [f'<span class="qc-num">{inline(q_num)}</span>']
+    if q_score:
+        head_bits.append(f'<span class="qc-score">{inline(q_score)}</span>')
+    if q_tag:
+        head_bits.append(f'<span class="qc-tag">{inline(q_tag)}</span>')
+    if q_topic:
+        head_bits.append(f'<span class="qc-topic">{inline(q_topic)}</span>')
+
+    body_html = []
+    for k, vals in rows:
+        lines_html = "".join(f'<div class="qc-line">{inline(v)}</div>' for v in vals if v)
+        if k:
+            body_html.append(f'<div class="qc-row"><div class="qc-k">{esc(k)}</div><div class="qc-v">{lines_html}</div></div>')
+        else:
+            body_html.append(f'<div class="qc-row qc-row-plain"><div class="qc-v">{lines_html}</div></div>')
+
+    return (
+        '<div class="qcard">'
+        f'<div class="qc-head">{"".join(head_bits)}</div>'
+        f'<div class="qc-body">{"".join(body_html)}</div>'
+        '</div>'
+    )
 
 
 def render_steps(buf: list[str]) -> str:
@@ -565,6 +653,8 @@ def render_blocks(lines: list[str]) -> tuple[str, bool]:
                 put(render_kpi(buf))
             elif kind == "fold":
                 put(render_fold(buf))
+            elif kind == "qcard":
+                put(render_qcard(buf, arg))
             elif kind == "callout":
                 cparts = arg.split(None, 1)
                 if cparts and cparts[0].lower() in VALID_TONES:
@@ -1352,16 +1442,87 @@ img {{ display: block; width: 100%; height: auto; border-radius: 8px; border: 1p
 }}
 .svg-wrap svg {{ max-width: 100%; height: auto; display: inline-block; }}
 
-.tw {{ overflow-x: auto; margin: 10px 0 14px; }}
-table:not(.fold-table) {{ width: 100%; border-collapse: collapse; font-size: 14px; border: 1px solid var(--line-strong); }}
-table:not(.fold-table) th, table:not(.fold-table) td {{
-  text-align: center;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  vertical-align: middle;
+.tw {{
+  overflow-x: auto;
+  margin: 12px 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #ffffff;
 }}
-table:not(.fold-table) th {{ background: var(--surface); font-weight: 600; color: #262c34; }}
+table:not(.fold-table) {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
+table:not(.fold-table) th, table:not(.fold-table) td {{
+  text-align: left;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  vertical-align: top;
+  line-height: 1.65;
+  word-break: break-word;
+}}
+table:not(.fold-table) th:last-child, table:not(.fold-table) td:last-child {{ border-right: none; }}
+table:not(.fold-table) tbody tr:last-child td {{ border-bottom: none; }}
+table:not(.fold-table) tbody tr:nth-child(even) td {{ background: #fafbfc; }}
+table:not(.fold-table) th {{
+  background: var(--surface);
+  font-weight: 650;
+  color: #1f2937;
+  font-size: 13px;
+  white-space: nowrap;
+}}
+table:not(.fold-table) th.col-c, table:not(.fold-table) td.col-c {{
+  text-align: center;
+  white-space: nowrap;
+  width: 1%;
+}}
+table:not(.fold-table) td.col-l {{ min-width: 110px; }}
+table:not(.fold-table) code {{
+  background: #f3f5f8;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12.8px;
+}}
 tr.write-row td {{ height: 34px; }}
+
+/* 逐题深度拆解卡（替代宽表格塞长解法） */
+.qcard {{
+  margin: 12px 0;
+  border: 1px solid var(--line-strong);
+  border-left: 3.5px solid var(--red);
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  break-inside: avoid;
+}}
+.qc-head {{
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 15px;
+  background: #fafafa;
+  border-bottom: 1px solid var(--line);
+}}
+.qc-num {{ font-size: 14.5px; font-weight: 700; color: #111827; }}
+.qc-score {{
+  font-size: 12px; font-weight: 650;
+  padding: 2px 8px; border-radius: 99px;
+  background: #fef2f2; color: var(--red); border: 1px solid #fecaca;
+}}
+.qc-tag {{
+  font-size: 12px; font-weight: 600;
+  padding: 2px 8px; border-radius: 99px;
+  background: #eff6ff; color: var(--blue); border: 1px solid #bfdbfe;
+}}
+.qc-topic {{ font-size: 13.5px; font-weight: 600; color: #374151; }}
+.qc-body {{ padding: 11px 15px 12px; display: flex; flex-direction: column; gap: 8px; }}
+.qc-row {{ display: flex; align-items: baseline; gap: 12px; }}
+.qc-k {{
+  flex: 0 0 74px;
+  font-size: 12.5px; font-weight: 650; color: var(--muted);
+  text-align: left;
+}}
+.qc-v {{ flex: 1; min-width: 0; font-size: 13.8px; line-height: 1.7; color: #1f2937; }}
+.qc-line + .qc-line {{ margin-top: 4px; }}
 
 hr {{ border: none; border-top: 1px solid var(--line); margin: 18px 0; }}
 
@@ -1456,7 +1617,7 @@ hr {{ border: none; border-top: 1px solid var(--line); margin: 18px 0; }}
   .callout-body p {{ font-size: 11.5px; margin-bottom: 3px; }}
 
   .svg-wrap {{ padding: 6px; margin: 7px 0; }}
-  .svg-wrap svg {{ max-height: 108px; width: auto; }}
+  .svg-wrap svg {{ max-height: 220px; width: auto; }}
 
   .tw {{ margin: 6px 0 9px; }}
   table:not(.fold-table) {{ font-size: 11.5px; }}

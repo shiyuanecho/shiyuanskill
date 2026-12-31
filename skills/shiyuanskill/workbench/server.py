@@ -681,7 +681,31 @@ def read_text_head(path, limit=MAX_TEXT_PREVIEW):
 import datetime
 
 MASTERY_TIERS = ['见过', '会做', '会变', '讲得出']
-ERROR_TYPES = ['概念', '步骤', '读题', '计算', '选法', '规范', '策略']
+# 全学科六维认知诊断标签（基于 Newman 解题认知链 + K12 核心素养，向下兼容历史七类短标签）
+ERROR_TYPES = ['审题理解', '知识概念', '方法迁移', '运算推演', '表达规范', '策略习惯']
+
+
+def _normalize_error_category(raw_type, stuck_point='', topic=''):
+    v = (raw_type or '').strip()
+    ctx = ((stuck_point or '') + ' ' + (topic or '')).strip()
+    for et in ERROR_TYPES:
+        if et in v:
+            return et
+    if any(k in v for k in ('审题', '读题', '信息提取', '阅读理解')):
+        return '审题理解'
+    if any(k in v for k in ('概念', '知识', '记忆', '定义', '定理', '词汇')):
+        return '知识概念'
+    if any(k in v for k in ('迁移', '方法', '选法', '思路', '建模', '转化')):
+        return '方法迁移'
+    if any(k in v for k in ('规范', '表达', '格式', '书写', '单位')):
+        return '表达规范'
+    if any(k in v for k in ('策略', '习惯', '时间', '心态', '复查')):
+        return '策略习惯'
+    if any(k in v for k in ('计算', '运算', '推演', '过程', '步骤')):
+        if '步骤' in v and any(k in ctx for k in ('列综合算式', '怎么列式', '辅助线', '模型', '思路', '不会转化', '想不到', '选什么方法', '入口', '反求')):
+            return '方法迁移'
+        return '运算推演'
+    return ''
 OUTPUT_DIRS = [
     ('诊断报告', '学情诊断报告'),
     ('辅导手卡', '错题辅导手卡'),
@@ -695,14 +719,14 @@ OUTPUT_DIRS = [
 
 
 def _read_skill_config_study_root():
-    """读取 ~/.shiyuanskill/config.json 中的学习区路径（支持单学习者与多位学习者模式）。"""
+    """读取 ~/.shiyuanskill/config.json 中的学习区路径（支持单档案与多档案模式）。"""
     cfg_path = os.path.expanduser('~/.shiyuanskill/config.json')
     cfg = read_json(cfg_path, {})
     if not isinstance(cfg, dict):
         return ''
-    if cfg.get('多位学习者模式'):
+    if cfg.get('多档案模式') or cfg.get('多位学习者模式'):
         cur = cfg.get('当前默认') or ''
-        smap = cfg.get('学生目录') or {}
+        smap = cfg.get('学习者目录') or cfg.get('学生目录') or {}
         if cur and isinstance(smap, dict) and smap.get(cur):
             return os.path.expanduser(str(smap[cur]))
     for k in ('学习区', 'study_dir', 'root', 'path'):
@@ -713,7 +737,7 @@ def _read_skill_config_study_root():
 
 
 def _study_root():
-    """定位包含 档案/产出/原件 的学习区根目录（严格只读解析，自动优先读取 ~/.shiyuanskill/config.json）。"""
+    """定位包含 档案/产出/原件 的学习区根目录（自动优先读取 ~/.shiyuanskill/config.json）。"""
     cfg_root = _read_skill_config_study_root()
     if cfg_root and os.path.isdir(cfg_root):
         return cfg_root
@@ -728,18 +752,6 @@ def _study_root():
     if os.path.isdir(desktop_default):
         return desktop_default
     return cfg_root or cand or desktop_default
-
-
-def _tools_dir():
-    """工具开发目录：优先读用户学习区下的「工具/」（升级 Skill 永不丢失），兼容程序同级「工具/」。"""
-    sr = _study_root()
-    cand_sr = os.path.join(sr, '工具')
-    if os.path.isdir(cand_sr):
-        return os.path.realpath(cand_sr)
-    cand_base = os.path.join(BASE, '工具')
-    if os.path.isdir(cand_base):
-        return os.path.realpath(cand_base)
-    return os.path.realpath(cand_sr)
 
 
 def _read_utf8(path):
@@ -818,7 +830,9 @@ def _clean_md_inline(s):
 
 
 def parse_student(study_root):
-    raw = _read_utf8(os.path.join(study_root, '档案', '学生.md'))
+    raw = _read_utf8(os.path.join(study_root, '档案', '学习者.md'))
+    if not raw:
+        raw = _read_utf8(os.path.join(study_root, '档案', '学生.md'))
     data = {'exists': bool(raw), 'basic': {}, 'traits': {'性格': [], '优点': [], '缺点': []}, 'constraints': {}, 'updates': [], 'raw': raw}
     if not raw:
         return data
@@ -837,6 +851,10 @@ def parse_student(study_root):
                 data['basic'][k.strip()] = v.strip()
         elif sec in ('性格', '优点', '缺点'):
             data['traits'][sec].append(_clean_md_inline(item))
+        elif sec == '习惯与优势':
+            data['traits']['优点'].append(_clean_md_inline(item))
+        elif sec == '常见失分习惯':
+            data['traits']['缺点'].append(_clean_md_inline(item))
         elif sec == '约束':
             if '：' in item or ':' in item:
                 k, v = re.split(r'[：:]', item, 1)
@@ -957,10 +975,6 @@ def _parse_ledger_file(path, archived=False):
                 entry['method'] = v
             elif k == '错误类型':
                 entry['errorType'] = v
-                for et in ERROR_TYPES:
-                    if et in v:
-                        entry['errorCategory'] = et
-                        break
             elif k == '卡点':
                 entry['stuckPoint'] = v
             elif k == '提示情况':
@@ -969,6 +983,7 @@ def _parse_ledger_file(path, archived=False):
                 entry['status'] = v
             elif k == '下次复习':
                 entry['nextReview'] = v
+        entry['errorCategory'] = _normalize_error_category(entry['errorType'], entry['stuckPoint'], entry['topic'])
         due_state, due_days = _due_status(entry['nextReview'])
         if '关闭' in entry['status'] or archived:
             due_state = 'none'
@@ -1074,6 +1089,91 @@ def parse_test_scores(study_root):
     return {'items': items, 'subjects': subjects}
 
 
+def parse_session_logs(study_root):
+    """读取 档案/学习记录.md（全环节统一学习流水），按日期倒序返回。"""
+    raw = _read_utf8(os.path.join(study_root, '档案', '学习记录.md'))
+    items = []
+    tables = _parse_md_tables(raw)
+    if tables:
+        for idx, r in enumerate(tables[0]['rows']):
+            date_s = (r.get('日期') or '').strip()
+            stage = (r.get('环节') or '').strip()
+            subj = (r.get('学科') or '').strip()
+            topic = (r.get('主题与内容') or r.get('主题') or '').strip()
+            result = (r.get('完成与结果') or r.get('结果') or '').strip()
+            nxt = (r.get('遗留问题或下一步') or r.get('下一步') or '').strip()
+            if not (date_s or stage or topic or result):
+                continue
+            items.append({
+                'idx': idx,
+                'date': date_s,
+                'stage': stage or '学习',
+                'subject': subj,
+                'topic': topic,
+                'result': result,
+                'next': nxt,
+            })
+    items.sort(key=lambda x: (x['date'], x['idx']), reverse=True)
+    return items
+
+
+def parse_study_overview(study_root):
+    """读取学习区外层 学习近况总览.md，供个人档案顶部情况说明展示。"""
+    p = os.path.join(study_root, '学习近况总览.md')
+    raw = _read_utf8(p)
+    if not raw.strip():
+        return {'exists': False, 'updated': '', 'bullets': [], 'raw': ''}
+    um = re.search(r'最后更新[：:]\s*(\d{4}-\d{2}-\d{2})', raw)
+    updated = um.group(1) if um else ''
+    bullets = []
+    for ln in raw.splitlines():
+        s = ln.strip()
+        if s.startswith('- '):
+            txt = re.sub(r'\*\*(.+?)\*\*', r'\1', s[2:].strip())
+            if '：' in txt:
+                k, v = txt.split('：', 1)
+                bullets.append({'label': k.strip(), 'text': v.strip(), 'subs': []})
+            elif ':' in txt:
+                k, v = txt.split(':', 1)
+                bullets.append({'label': k.strip(), 'text': v.strip(), 'subs': []})
+            else:
+                bullets.append({'label': '', 'text': txt, 'subs': []})
+        elif ln.startswith('  - ') and bullets:
+            bullets[-1]['subs'].append(ln.strip()[2:].strip())
+    return {'exists': True, 'updated': updated, 'bullets': bullets, 'raw': raw}
+
+
+def _clean_lesson_name(s):
+    s = re.sub(r'[（(][^）)]*[）)]', '', s or '')
+    return re.sub(r'\s+', '', s).strip()
+
+
+def _lesson_page_set(s):
+    if not s:
+        return set()
+    s = str(s)
+    m = re.search(r'P\s*(\d{1,3})(?:\s*[–—\-~]\s*P?\s*(\d{1,3}))?', s, re.I)
+    if m:
+        a = int(m.group(1))
+        b = int(m.group(2)) if m.group(2) else a
+        if b < a or b - a > 50:
+            b = a
+        return set(range(a, b + 1))
+    m2 = re.search(r'[（(]\s*(\d{1,3})\s*[）)]', s)
+    if m2:
+        return {int(m2.group(1))}
+    return set()
+
+
+def _fmt_lesson_with_page(lesson_name, page):
+    page = (page or '').strip()
+    if not page:
+        return lesson_name
+    if not page.upper().startswith('P'):
+        page = 'P' + page
+    return '%s（%s）' % (lesson_name, page)
+
+
 def parse_progress(study_root):
     raw = _read_utf8(os.path.join(study_root, '档案', '课时进度.md'))
     rows = []
@@ -1111,7 +1211,7 @@ def parse_progress(study_root):
     return rows
 
 
-def update_lesson_step(study_root, lesson_name, step_key, status, subject='数学', page=''):
+def update_lesson_step(study_root, lesson_name, step_key, status, subject='数学', page='', note_append=''):
     """把某课时的 预习/学课/练习 状态更新为 todo/done/skip，并安全写回 档案/课时进度.md。"""
     step_col_map = {'preview': '预习', 'learn': '学课', 'drill': '练习'}
     if step_key not in step_col_map:
@@ -1142,7 +1242,8 @@ def update_lesson_step(study_root, lesson_name, step_key, status, subject='数�
     in_table = False
     table_ended = False
     updated = False
-    clean_target = re.sub(r'[（(].*?[）)]', '', lesson_name).strip()
+    clean_target = _clean_lesson_name(lesson_name)
+    target_pages = _lesson_page_set(page or lesson_name)
 
     def fmt_row(cells):
         return '| ' + ' | '.join(cells) + ' |'
@@ -1163,12 +1264,28 @@ def update_lesson_step(study_root, lesson_name, step_key, status, subject='数�
                 while len(cells) < len(headers):
                     cells.append('')
                 row_lesson = cells[headers.index('课时')] if '课时' in headers else ''
-                row_clean = re.sub(r'[（(].*?[）)]', '', row_lesson).strip()
-                if row_clean and (row_clean == clean_target or clean_target in row_clean or row_clean in clean_target):
+                row_subj = cells[headers.index('学科')] if '学科' in headers else ''
+                row_clean = _clean_lesson_name(row_lesson)
+                if row_subj and subject and row_subj != subject:
+                    out_lines.append(line)
+                    continue
+                row_match = bool(row_clean) and not updated and row_clean == clean_target
+                if row_match and target_pages:
+                    rp = _lesson_page_set(row_lesson)
+                    if rp and not (rp & target_pages):
+                        row_match = False
+                if row_match:
                     if col_name in headers:
                         cells[headers.index(col_name)] = new_val
                     if status == 'done' and '最近一次' in headers:
                         cells[headers.index('最近一次')] = today_str()
+                    if '课时' in headers and not _lesson_page_set(row_lesson):
+                        cells[headers.index('课时')] = _fmt_lesson_with_page(lesson_name, page)
+                    if note_append and '备注' in headers:
+                        ni = headers.index('备注')
+                        old_n = cells[ni].strip()
+                        if note_append not in old_n:
+                            cells[ni] = ((old_n + '；') if old_n else '') + note_append
                     updated = True
                     out_lines.append(fmt_row(cells[:len(headers)]))
                     continue
@@ -1179,12 +1296,14 @@ def update_lesson_step(study_root, lesson_name, step_key, status, subject='数�
                 if not updated and headers:
                     new_cells = ['' for _ in headers]
                     if '课时' in headers:
-                        new_cells[headers.index('课时')] = ('%s（%s）' % (lesson_name, page)) if page else lesson_name
+                        new_cells[headers.index('课时')] = _fmt_lesson_with_page(lesson_name, page)
                     if '学科' in headers:
                         new_cells[headers.index('学科')] = subject or '数学'
                     for k, cn in step_col_map.items():
                         if cn in headers:
                             new_cells[headers.index(cn)] = new_val if k == step_key else '未'
+                    if note_append and '备注' in headers:
+                        new_cells[headers.index('备注')] = note_append
                     if '掌握档位' in headers:
                         new_cells[headers.index('掌握档位')] = '—'
                     if '最近一次' in headers:
@@ -1196,12 +1315,14 @@ def update_lesson_step(study_root, lesson_name, step_key, status, subject='数�
     if in_table and not updated and headers:
         new_cells = ['' for _ in headers]
         if '课时' in headers:
-            new_cells[headers.index('课时')] = ('%s（%s）' % (lesson_name, page)) if page else lesson_name
+            new_cells[headers.index('课时')] = _fmt_lesson_with_page(lesson_name, page)
         if '学科' in headers:
             new_cells[headers.index('学科')] = subject or '数学'
         for k, cn in step_col_map.items():
             if cn in headers:
                 new_cells[headers.index(cn)] = new_val if k == step_key else '未'
+        if note_append and '备注' in headers:
+            new_cells[headers.index('备注')] = note_append
         if '掌握档位' in headers:
             new_cells[headers.index('掌握档位')] = '—'
         if '最近一次' in headers:
@@ -1269,6 +1390,11 @@ def parse_textbooks(study_root, progress_rows=None):
         tm = re.search(r'^#\s+(.+)$', raw, re.M)
         if tm:
             title = tm.group(1).strip()
+        book_subject = ''
+        for kw in ('道德与法治', '体育与健康', '生物学', '地理图册', '语文', '数学', '英语', '科学', '物理', '化学', '历史', '地理', '音乐', '美术'):
+            if kw in title:
+                book_subject = kw
+                break
         tables = _parse_md_tables(raw)
         units = []
         cur_unit = ''
@@ -1281,11 +1407,18 @@ def parse_textbooks(study_root, progress_rows=None):
                 # 匹配课时进度
                 matched = None
                 if lesson and lesson != '未解析':
+                    l_clean = _clean_lesson_name(lesson)
+                    l_pages = _lesson_page_set(r.get('课本页', ''))
                     for p in prog_list:
-                        pl = p['lesson']
-                        if lesson in pl or pl.split('（')[0] in lesson:
-                            matched = p
-                            break
+                        if book_subject and p.get('subject') and p['subject'] != book_subject:
+                            continue
+                        if _clean_lesson_name(p['lesson']) != l_clean:
+                            continue
+                        p_pages = _lesson_page_set(p['lesson'])
+                        if l_pages and p_pages and not (l_pages & p_pages):
+                            continue
+                        matched = p
+                        break
                 u_obj = next((x for x in units if x['name'] == cur_unit), None)
                 if not u_obj:
                     u_obj = {'name': cur_unit or '未分单元', 'lessons': []}
@@ -1299,7 +1432,8 @@ def parse_textbooks(study_root, progress_rows=None):
                     'method': r.get('典型方法', ''),
                     'prereq': r.get('先修', ''),
                     'confuse': r.get('易混', ''),
-                    'parsed': lesson != '未解析' and bool(r.get('核心知识点', '').strip()),
+                    # 有课时名，并且至少有知识点或起始页之一，就算已解析（目录骨架也可先让学生按课次预习）
+                    'parsed': lesson not in ('', '未解析') and (bool(r.get('核心知识点', '').strip()) or bool(r.get('课本页', '').strip())),
                     'progress': matched,
                 })
         for u_obj in units:
@@ -1399,13 +1533,858 @@ def parse_textbooks(study_root, progress_rows=None):
             },
             'status': status_lines,
         })
+    attach_lesson_pdf_info(study_root, out)
     return out
+
+
+_PDF_MAP_CACHE = {'mtime': 0, 'data': {}}
+
+
+def load_pdf_page_map(study_root):
+    path = os.path.join(study_root, '档案', '课本PDF页码.json')
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return {'books': {}}
+    if mt != _PDF_MAP_CACHE['mtime']:
+        try:
+            data = json.loads(_read_utf8(path) or '{}')
+        except Exception:
+            data = {}
+        _PDF_MAP_CACHE.update({'mtime': mt, 'data': data})
+    return _PDF_MAP_CACHE['data']
+
+
+def attach_lesson_pdf_info(study_root, textbooks):
+    pm = load_pdf_page_map(study_root).get('books', {})
+    for tb in textbooks:
+        binfo = pm.get(os.path.basename(tb.get('file') or ''), None)
+        for u_idx, u in enumerate(tb.get('units', [])):
+            for l_idx, l in enumerate(u.get('lessons', [])):
+                l['lessonId'] = '%s|%s|%s' % (tb['title'], l['name'], l.get('page') or '')
+                l['unitName'] = u.get('name') or ''
+                info = ((binfo or {}).get('lessons') or {}).get('%d:%d' % (u_idx, l_idx))
+                if info and binfo:
+                    pdf_rel = binfo.get('pdfRel') or ''
+                    if pdf_rel and os.path.isfile(os.path.join(study_root, pdf_rel)):
+                        l['pdf'] = {
+                            'rel': pdf_rel,
+                            'url': '/fs/' + urllib.parse.quote(pdf_rel),
+                            'pdfStart': info.get('pdfStart'),
+                            'pdfEnd': info.get('pdfEnd'),
+                            'bpStart': info.get('bpStart'),
+                            'bpEnd': info.get('bpEnd'),
+                        }
+    return textbooks
+
+
+def _book_subject_from_title(title):
+    for kw in ('道德与法治', '语文', '数学', '英语', '科学', '物理', '化学', '历史', '地理'):
+        if kw in (title or ''):
+            return kw
+    return ''
+
+
+def _norm_match_text(s):
+    return ''.join(re.findall(r'[a-z0-9\u4e00-\u9fff]', str(s or '').lower()))
+
+
+def match_outputs_to_lessons(textbooks, outputs):
+    idx = []
+    for tb in textbooks:
+        bsubj = _book_subject_from_title(tb['title'])
+        gm = re.search(r'([一二三四五六七八九])年级', tb['title'])
+        gmap = {'一': '一', '二': '二', '三': '三', '四': '四', '五': '五', '六': '六'}
+        gvol_short = ''
+        if gm and gm.group(1) in gmap:
+            gvol_short = gmap[gm.group(1)] + ('上' if '上册' in tb['title'] else ('下' if '下册' in tb['title'] else ''))
+        for u in tb.get('units', []):
+            for l in u.get('lessons', []):
+                if not l.get('parsed'):
+                    continue
+                pdf = l.get('pdf') or {}
+                idx.append({
+                    'lessonId': l['lessonId'], 'bookTitle': tb['title'], 'bookSubject': bsubj,
+                    'unitName': u.get('name') or '', 'lessonName': l['name'],
+                    'gvolFull': (re.search(r'[一二三四五六七八九]年级[上下]册', tb['title'] or '').group(0)
+                                 if re.search(r'[一二三四五六七八九]年级[上下]册', tb['title'] or '') else ''),
+                    'page': l.get('page') or '', 'pageSet': _lesson_page_set(l.get('page') or ''),
+                    'normName': _norm_match_text(l['name']), 'gvol': gvol_short,
+                    'pdfRel': pdf.get('rel') or '', 'pdfStart': pdf.get('pdfStart'), 'pdfEnd': pdf.get('pdfEnd'),
+                    'bpStart': pdf.get('bpStart'), 'bpEnd': pdf.get('bpEnd'),
+                })
+    suffixes = ('课前预习卡', '预习学案', '预习卡', '学课讲义', '学课记录', '总复习卡', '讲义')
+    for o in outputs:
+        dm = re.match(r'^\d{4}-\d{2}-\d{2}-(?:[^-]+)-(.+)$', o.get('stem') or '')
+        short = dm.group(1) if dm else (o.get('stem') or '')
+        n_short = _norm_match_text(short)
+        n_core = n_short
+        for suf in suffixes:
+            if n_core.endswith(suf) and len(n_core) > len(suf) + 1:
+                n_core = n_core[:-len(suf)]
+        n_title = _norm_match_text(o.get('title'))
+        n_sum = _norm_match_text((o.get('summary') or '')[:120])
+        all_txt = ' '.join(str(o.get(k) or '') for k in ('stem', 'title', 'meta', 'summary'))
+        p_hint = set()
+        for phm in re.finditer(r'P\s*(\d{1,3})(?:\s*[–—-]\s*(?:P\s*)?(\d{1,3}))?', all_txt, re.I):
+            pa = int(phm.group(1))
+            pb = int(phm.group(2)) if phm.group(2) else pa
+            if pa <= pb and pb - pa <= 60:
+                p_hint.update(range(pa, pb + 1))
+        best = None
+        best_score = 0
+        other_best = 0
+        for c in idx:
+            if o.get('subject') and c['bookSubject'] and o['subject'] != c['bookSubject']:
+                continue
+            nl = c['normName']
+            if len(nl) < 2:
+                continue
+            sc = 0
+            if n_core and nl in n_core:
+                sc += 10
+            elif n_short and len(n_short) >= 2 and n_short in nl:
+                sc += 6
+            if nl in n_title:
+                sc += 4
+            if p_hint and c['pageSet']:
+                overlap_n = len(p_hint & c['pageSet'])
+                sc += min(8, overlap_n * 2) if overlap_n else -5
+            if c.get('gvolFull') and c['gvolFull'] in all_txt:
+                sc += 12
+            elif c.get('gvolFull'):
+                other_full = re.findall(r'[一二三四五六七八九]年级[上下]册', all_txt)
+                if other_full and c['gvolFull'] not in other_full:
+                    sc -= 20
+            if c['gvol'] and c['gvol'] in all_txt:
+                sc += 4
+            elif c['gvol'] and c['gvol'] + '册' in all_txt:
+                sc += 4
+            if best and c['bookTitle'] != best['bookTitle']:
+                if sc > other_best:
+                    other_best = sc
+            if sc > best_score:
+                if best and c['bookTitle'] != best['bookTitle']:
+                    other_best = max(other_best, best_score)
+                best_score = sc
+                best = c
+        if best and best_score >= 10:
+            o['lessonMatch'] = {
+                'lessonId': best['lessonId'], 'bookTitle': best['bookTitle'],
+                'bookSubject': best['bookSubject'], 'lessonName': best['lessonName'],
+                'unitName': best['unitName'], 'page': best['page'],
+                'ambiguous': bool(other_best >= best_score and best_score >= 10),
+            }
+        else:
+            o['lessonMatch'] = None
+    return outputs
+
+
+def _ts_dirname():
+    return datetime.datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:4]
+
+
+def backup_study_files(study_root, rel_files):
+    bdir = os.path.join(BASE, 'data', '.backup-auto', _ts_dirname())
+    os.makedirs(bdir, exist_ok=True)
+    for rel in rel_files:
+        src = os.path.join(study_root, rel)
+        if os.path.isfile(src):
+            dst = os.path.join(bdir, os.path.basename(rel))
+            shutil.copy2(src, dst)
+    return bdir
+
+
+def _receipt_dirs(study_root):
+    rdir = os.path.join(study_root, '档案', '学习回执')
+    sdir = os.path.join(study_root, '档案', '卡片进度')
+    os.makedirs(rdir, exist_ok=True)
+    os.makedirs(sdir, exist_ok=True)
+    return rdir, sdir
+
+
+def _append_receipt_md(study_root, lines):
+    md_path = os.path.join(study_root, '档案', '学习回执.md')
+    existed = os.path.isfile(md_path)
+    with open(md_path, 'a', encoding='utf-8') as f:
+        if not existed:
+            f.write('# 学习回执记录\n\n网页互动学习卡保存/完成的原始记录，只追加不覆盖。AI 核对写入掌握档位/错题台账后记录状态更新。\n\n')
+        f.write('\n'.join(lines) + '\n\n')
+
+
+def _step_for_kind(kind, card_title='', folder=''):
+    t = (kind or '') + ' ' + (card_title or '') + ' ' + (folder or '')
+    if '预习' in t:
+        return 'preview'
+    if '学课' in t or '讲义' in t or '总复习' in t:
+        return 'learn'
+    if '练习' in t or '巩固' in t or '听写' in t or '默写' in t or '自测' in t:
+        return 'drill'
+    return None
+
+
+def extract_quiz_from_md(md_text, limit=8):
+    """从学习卡 Markdown 中抽取题目、提示与答案，供课内练习页使用。
+    练习标题含「做完再翻答案」等提示语时不误判为答案区；引用说明行（> ...）不并入题干。
+    """
+    raw = re.sub(r'^---\r?\n[\s\S]*?\r?\n---\r?\n', '', md_text or '')
+    raw = re.sub(r'```[\s\S]*?```', '', raw)
+    lines = raw.splitlines()
+    blocks = []
+    cur_sec = ''
+    in_answer_directive = False
+    answers_md = []
+    sec_mode = 'other'
+    ex_kw = r'试一试|练一练|练习|自测|快来试|做一做|闯关|小练|检验'
+    for ln in lines:
+        st = ln.strip()
+        hm = re.match(r'^#{1,4}\s+(.+)$', st)
+        if hm:
+            cur_sec = hm.group(1)
+            has_ex_kw = bool(re.search(ex_kw, cur_sec))
+            is_ex = has_ex_kw and not re.match(r'^\d*\s*(参考)?答案', cur_sec)
+            is_ans = ('答案' in cur_sec or '参考解答' in cur_sec) and not is_ex
+            sec_mode = 'ex' if is_ex else ('ans' if is_ans else 'other')
+            in_answer_directive = False
+            continue
+        if st.startswith(':::answer') or st.startswith(':::exercise-answer'):
+            in_answer_directive = True
+            sec_mode = 'other'
+            continue
+        if st == ':::' and in_answer_directive:
+            in_answer_directive = False
+            continue
+        if in_answer_directive or sec_mode == 'ans':
+            if st and not st.startswith(':::') and not st.startswith('>'):
+                answers_md.append(st)
+            continue
+        if sec_mode == 'ex' or re.match(r'^(例\d*|例\s*[：:])', st):
+            if not st or st.startswith(('![', '>', '#')) or st.startswith(':::'):
+                continue
+            m = re.match(r'^(\d{1,2})\s*[\.、]\s*(.+)$', st)
+            hm1 = re.match(r'^提示\s*1\s*[：:]\s*(.+)$', st)
+            hm2 = re.match(r'^提示\s*2\s*[：:]\s*(.+)$', st)
+            hm0 = re.match(r'^提示\s*[：:]\s*(.+)$', st)
+            if hm1 and blocks:
+                blocks[-1]['hint1'] = hm1.group(1).strip()
+            elif hm2 and blocks:
+                blocks[-1]['hint2'] = hm2.group(1).strip()
+            elif hm0 and blocks and not blocks[-1]['hint1']:
+                blocks[-1]['hint1'] = hm0.group(1).strip()
+            elif m:
+                blocks.append({'num': int(m.group(1)), 'question': m.group(2).strip(), 'hint1': '', 'hint2': '', 'answer': ''})
+            elif blocks and not st.startswith(('-', '做完', '完成后')) and len(blocks[-1]['question']) < 150 and not blocks[-1]['question'].endswith(('？', '?')):
+                blocks[-1]['question'] += ' ' + st
+    ans_map = {}
+    cur_n = None
+    for a in answers_md:
+        am = re.match(r'^(\d{1,2})\s*[\.、]\s*(.+)$', a)
+        if am:
+            cur_n = int(am.group(1))
+            ans_map[cur_n] = am.group(2).strip()
+        elif cur_n is not None and len(a) < 90 and not a.startswith(('-', '#')) and not a.startswith('做完'):
+            ans_map[cur_n] += ' ' + a
+    for b in blocks:
+        if b['num'] in ans_map:
+            b['answer'] = ans_map[b['num']]
+    out = []
+    for b in blocks:
+        if 4 <= len(b['question']) <= 220:
+            out.append(b)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _clean_wrong_stem(q):
+    s = str(q or '').strip()
+    # 去掉「（当时写…）」这类历史作答备注，避免把上次错误答案带到新试卷题干上；保留正常填空括号
+    s = re.sub(r'[（(]\s*(?:孩子|当时|曾|上次)[^）)]*[）)]', '', s)
+    s = re.sub(r'\s{2,}', ' ', s).strip(' ，,；;')
+    return s.strip()
+
+
+def _parse_volume_and_grade(text):
+    s = str(text or '')
+    cn = '一二三四五六'
+    for g in cn:
+        for v in ('上册', '下册'):
+            if g + '年级' + v in s:
+                return g + '年级' + v, cn.index(g) + 1
+    for g in cn:
+        for v0, vfull in (('上', '上册'), ('下', '下册')):
+            tag = g + v0
+            m = re.search(r'(?:^|[^一-鿿])' + tag + r'(?:$|[^一-鿿])', s)
+            if m:
+                return g + '年级' + vfull, cn.index(g) + 1
+    return '', 0
+
+
+def build_paper_bank(study_root):
+    """汇总本地可用真实题目：错题台账（错题题干剥离孩子作答备注）+ 练习/预习卡中的题目（含精确单元册次归属）。"""
+    tbs = parse_textbooks(study_root, parse_progress(study_root))
+    tb_by_book = {tb['title']: tb for tb in tbs}
+    pool = []
+    seen_q = {}
+    bank_stats = {'skippedImg': 0}
+
+    # 1) 错题台账
+    ledger = parse_ledger(study_root)
+    for it in ledger.get('items', []):
+        raw_q = it.get('question') or ''
+        q = _clean_wrong_stem(raw_q)
+        if len(q) < 2:
+            continue
+        subj = ''
+        sg = it.get('subjectGrade') or ''
+        for kw in ('数学', '语文', '英语', '科学', '物理', '化学'):
+            if kw in sg or kw in (it.get('source') or ''):
+                subj = kw
+                break
+        vol, grade = _parse_volume_and_grade(sg + ' ' + (it.get('location') or ''))
+        book_title = ''
+        if subj and grade:
+            gcn = '一二三四五六'[grade - 1] if 1 <= grade <= 6 else ''
+            vfull = '上册' if vol.endswith('上册') else ('下册' if vol.endswith('下册') else '')
+            cands = [t for t in tbs if _book_subject_from_title(t['title']) == subj and gcn and (gcn + '年级') in t['title'] and vfull and vfull in t['title']]
+            if cands:
+                # 优先人教/统编（二上数学这类只有一本的也能直接对上）
+                book_title = cands[0]['title']
+        unit_name = ''
+        loc = it.get('location') or ''
+        um = re.search(r'(第[一二三四五六七八九十]+单元[^\s，,（(]*)', loc)
+        if um and book_title in tb_by_book:
+            u_prefix = re.search(r'第[一二三四五六七八九十]+单元', um.group(1)).group(0)
+            for u in tb_by_book[book_title].get('units', []):
+                if u['name'].startswith(u_prefix):
+                    unit_name = u['name']
+                    break
+        st = it.get('status') or ''
+        weak = not ('讲得出' in st or '关闭' in st)
+        due_st, due_days = _due_status(it.get('nextReview') or '')
+        kp = (it.get('topic') or '').strip() or '未标知识点'
+        ans = (it.get('method') or '').strip()
+        ana_parts = []
+        if it.get('keyPoint'):
+            ana_parts.append('重难点：' + it['keyPoint'])
+        if it.get('stuckPoint') and it['stuckPoint'] != '—':
+            ana_parts.append('易错点：' + it['stuckPoint'])
+        item = {
+            'id': 'ledger:' + it['id'],
+            'sourceType': '错题台账',
+            'question': q,
+            'answer': ans,
+            'analysis': '；'.join(ana_parts),
+            'subject': subj or '数学',
+            'knowledgePoint': kp,
+            'bookTitle': book_title,
+            'unitName': unit_name,
+            'volume': vol,
+            'grade': grade,
+            'lessonName': '',
+            'page': '',
+            'weak': weak,
+            'dueStatus': due_st,
+            'status': st,
+            'sourceLabel': '错题台账 · ' + it['id'] + ((' · 下次复习 ' + it['nextReview']) if it.get('nextReview') else ''),
+        }
+        nkey = 'q:' + _norm_match_text(q)[:50]
+        pool.append(item)
+        seen_q[nkey] = item
+
+    # 2) 学习卡题目（只取预习/练习类卡，跳过诊断报告/规划/手卡）
+    outputs = match_outputs_to_lessons(tbs, scan_outputs(study_root))
+    for o in outputs:
+        folder = str(o.get('folder') or '')
+        kind = str(o.get('kind') or '')
+        is_practice = folder in ('预习卡', '练习记录') or (('练习' in kind or '预习卡' in kind or '听写' in kind) and '手卡' not in kind and '诊断' not in kind)
+        if not is_practice or not o.get('files', {}).get('md'):
+            continue
+        raw = _read_utf8(os.path.join(study_root, o['files']['md']['rel']))
+        qs = extract_quiz_from_md(raw, limit=40)
+        m = o.get('lessonMatch') or {}
+        vol, grade = _parse_volume_and_grade(m.get('bookTitle') or '')
+        subj = m.get('bookSubject') or o.get('subject') or ''
+        skipped_img_n = 0
+        for idx, q in enumerate(qs):
+            qt = re.sub(r'\s+', ' ', str(q.get('question') or '')).strip()
+            if len(qt) < 4:
+                continue
+            # 无可靠对应配图的「看图/如图」题不直接印进纯文字卷，避免印出没法作答的残题
+            if re.search(r'看图|如图|下图|上图|图中|下面的数轴|下列图形|下面的图形', qt):
+                bank_stats['skippedImg'] += 1
+                continue
+            nkey = 'q:' + _norm_match_text(qt)[:50]
+            item = {
+                'id': 'card:' + o['id'] + ':' + str(idx),
+                'sourceType': '学习卡',
+                'question': qt,
+                'answer': str(q.get('answer') or '').strip(),
+                'analysis': '',
+                'subject': subj or '数学',
+                'knowledgePoint': (m.get('lessonName') or o.get('title') or ''),
+                'bookTitle': m.get('bookTitle') or '',
+                'unitName': m.get('unitName') or '',
+                'volume': vol,
+                'grade': grade,
+                'lessonName': m.get('lessonName') or '',
+                'page': m.get('page') or '',
+                'weak': False,
+                'dueStatus': 'none',
+                'status': '',
+                'sourceLabel': '学习卡 · ' + (o.get('title') or ''),
+            }
+            if nkey in seen_q:
+                prev = seen_q[nkey]
+                if not prev.get('answer') and item.get('answer'):
+                    # 优先保留带答案的版本内容补到前一条答案上（保留原错题 id 不变）
+                    prev['answer'] = item['answer']
+                continue
+            pool.append(item)
+            seen_q[nkey] = item
+
+    # 3) 开源真题库（由 study-question-bank 下载到 原件/题库/**/*.json）
+    qbank_dir = os.path.join(study_root, '原件', '题库')
+    qbank_packs = 0
+    subj_map = {
+        'math': '数学', 'chinese': '语文', 'english': '英语', 'physics': '物理',
+        'chemistry': '化学', 'biology': '生物', 'history': '历史',
+        'geography': '地理', 'politics': '政治', 'science': '科学',
+    }
+    cn_grades = {1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九'}
+    if os.path.isdir(qbank_dir):
+        for root_d, _, fns in os.walk(qbank_dir):
+            for fn in sorted(fns):
+                if not fn.endswith('.json') or fn.startswith('.'):
+                    continue
+                fp = os.path.join(root_d, fn)
+                try:
+                    data = json.loads(_read_utf8(fp) or '{}')
+                except Exception:
+                    continue
+                if not isinstance(data, dict) or not isinstance(data.get('questions'), list):
+                    continue
+                meta = data.get('meta') or {}
+                qbank_packs += 1
+                bank_id = meta.get('id') or os.path.splitext(fn)[0]
+                bank_title = meta.get('title') or bank_id
+                bank_subj = subj_map.get(meta.get('subject') or '', meta.get('subject') or '数学')
+                for idx, q in enumerate(data['questions']):
+                    if not isinstance(q, dict):
+                        continue
+                    qt = re.sub(r'\s+', ' ', str(q.get('text') or '')).strip()
+                    if len(qt) < 4:
+                        continue
+                    if re.search(r'看图|如图|下图|上图|图中|下面的数轴|下列图形|下面的图形', qt):
+                        bank_stats['skippedImg'] += 1
+                        continue
+                    opts = q.get('options')
+                    if isinstance(opts, dict) and opts:
+                        opt_line = '  '.join('%s. %s' % (k, str(v).strip()) for k, v in opts.items())
+                        full_q = qt + '\n' + opt_line
+                    else:
+                        full_q = qt
+                    nkey = 'q:' + _norm_match_text(qt)[:50]
+                    if nkey in seen_q:
+                        continue
+                    g_num = q.get('grade') if isinstance(q.get('grade'), int) else 0
+                    sem_raw = str(q.get('semester') or '').replace('册', '').strip()
+                    vol = ''
+                    if g_num in cn_grades and sem_raw in ('上', '下'):
+                        vol = cn_grades[g_num] + '年级' + sem_raw + '册'
+                    subj = subj_map.get(q.get('subjectKey') or '', bank_subj)
+                    book_title = ''
+                    if subj and g_num in cn_grades and sem_raw in ('上', '下'):
+                        gcn = cn_grades[g_num]
+                        vfull = sem_raw + '册'
+                        cands = [t for t in tbs if _book_subject_from_title(t['title']) == subj and (gcn + '年级') in t['title'] and vfull in t['title']]
+                        if cands:
+                            book_title = cands[0]['title']
+                    src_str = str(q.get('source') or '')
+                    unit_name = ''
+                    um = re.search(r'第\s*([一二三四五六七八九十\d]+)\s*单元', src_str)
+                    if um and book_title in tb_by_book:
+                        u_tok = um.group(1)
+                        num_to_cn = {'1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六', '7': '七', '8': '八', '9': '九', '10': '十'}
+                        u_cn = num_to_cn.get(u_tok, u_tok)
+                        u_prefix = '第' + u_cn + '单元'
+                        for u in tb_by_book[book_title].get('units', []):
+                            if u['name'].startswith(u_prefix):
+                                unit_name = u['name']
+                                break
+                    kps = q.get('knowledgePoints') or []
+                    kp = '、'.join(str(x) for x in kps[:2]) if isinstance(kps, list) and kps else (src_str or bank_title)
+                    item = {
+                        'id': 'qbank:' + bank_id + ':' + str(q.get('id') or idx),
+                        'sourceType': '真题库',
+                        'bankId': bank_id,
+                        'bankTitle': bank_title,
+                        'question': full_q,
+                        'answer': str(q.get('answer') or '').strip(),
+                        'analysis': str(q.get('analysis') or '').strip(),
+                        'subject': subj,
+                        'knowledgePoint': kp,
+                        'bookTitle': book_title,
+                        'unitName': unit_name,
+                        'volume': vol,
+                        'grade': g_num,
+                        'lessonName': '',
+                        'page': '',
+                        'weak': False,
+                        'dueStatus': 'none',
+                        'status': '',
+                        'sourceLabel': '真题库 · ' + bank_title + ((' · ' + src_str) if src_str else ''),
+                    }
+                    pool.append(item)
+                    seen_q[nkey] = item
+
+    # 薄弱考点真实统计：台账薄弱知识点 + 掌握档位里「见过/会做」的知识点
+    weak_kps = []
+    for it in pool:
+        if it['weak'] and it['sourceType'] == '错题台账' and it['knowledgePoint'] not in weak_kps:
+            weak_kps.append(it['knowledgePoint'])
+    try:
+        mastery = parse_mastery(study_root)
+        for it in mastery.get('items', []):
+            t = (it.get('tier') or '').strip()
+            if t in ('见过', '会做') and it.get('topic') and it['topic'] not in weak_kps:
+                weak_kps.append(it['topic'])
+    except Exception:
+        pass
+
+    ledger_count = sum(1 for x in pool if x['sourceType'] == '错题台账')
+    card_count = sum(1 for x in pool if x['sourceType'] == '学习卡')
+    qbank_count = sum(1 for x in pool if x['sourceType'] == '真题库')
+    return {
+        'ok': True,
+        'items': pool,
+        'weakPointCount': len(weak_kps),
+        'weakPoints': weak_kps[:30],
+        'stats': {
+            'total': len(pool),
+            'ledgerCount': ledger_count,
+            'cardCount': card_count,
+            'qbankCount': qbank_count,
+            'qbankPacks': qbank_packs,
+            'skippedImg': bank_stats['skippedImg'],
+        },
+    }
+
+
+
+KN_STATES = {
+    'mastered': ('已掌握', '#16a34a', '#dcfce7'),
+    'unmastered': ('未掌握', '#dc2626', '#fee2e2'),
+    'review': ('需要复核', '#d97706', '#fef3c7'),
+    'verify': ('待验证', '#2563eb', '#dbeafe'),
+    'unseen': ('未接触', '#64748b', '#f1f5f9'),
+}
+
+
+def _rec_subject(rec):
+    s = (rec.get('subject') or '').strip()
+    if s:
+        return s
+    sg = (rec.get('subjectGrade') or '').strip()
+    for kw in ('数学', '语文', '英语', '科学', '物理', '化学'):
+        if kw in sg:
+            return kw
+    return ''
+
+
+_KN_STOP_TOKENS = {'练习', '复习', '整理', '解决问题', '单元', '计算', '方法', '知识', '掌握', '应用', '解决', '问题', '减法', '加法', '乘法', '除法', '单位', '换算', '以内', '两位数', '一个', '一下', '初步', '认识'}
+
+
+def _norm_topic_kw(s):
+    # 注意：不能删掉括号内容，像「100以内两位数减两位数（退位减）」的「退位减」正是课名关键词
+    s = str(s or '').strip()
+    s = re.sub(r'[\s·•—\-–：:；;，,、（）()【】\[\]]', '', s)
+    return s
+
+
+def _match_records_to_lesson(l, tb, records, kind):
+    """给课次匹配掌握档位或错题台账记录：只在有明确文本依据时匹配，避免把初一/五年级记录或泛词硬塞到低年级课上。
+    返回 [(score, rec, how), ...]，最多保留 3 条最相关记录。"""
+    out = []
+    lname = _clean_lesson_name(l.get('name') or '')
+    ltopic = str(l.get('topic') or '')
+    unit_name = l.get('unitName') or ''
+    u_cn = ''
+    um = re.search(r'第[一二三四五六七八九十]+单元', unit_name)
+    if um:
+        u_cn = um.group(0)
+    subj = l.get('subject') or ''
+    for rec in records:
+        r_subj = _rec_subject(rec)
+        if r_subj and subj and r_subj != subj:
+            continue
+        r_loc = rec.get('location') or ''
+        r_sg = rec.get('subjectGrade') or ''
+        r_brief = rec.get('briefPath') or ''
+        r_topic = rec.get('topic') or ''
+        where_loc = r_loc + ' ' + r_sg
+        # 年级册次冲突检查：记录写了明确年级/册次且与课次不符则跳过（如初一年级/五年级记录不塞给二年级）
+        r_vol, r_grade = _parse_volume_and_grade(where_loc)
+        l_vol = l.get('volume') or ''
+        l_grade = l.get('gradeNum') or 0
+        if r_grade and l_grade and r_grade != l_grade:
+            continue
+        if r_vol and l_vol and r_vol != l_vol:
+            continue
+        if '初中' in where_loc or '初一' in where_loc or '七年级' in where_loc:
+            if l_grade and l_grade <= 6:
+                continue
+
+        score = 0
+        how = ''
+        rk = _norm_topic_kw(r_topic)
+        r_all_norm = _norm_topic_kw(r_topic + ' ' + r_loc + ' ' + r_brief)
+        is_generic_lesson = lname.startswith(('练习', '整理', '复习', '解决问题', '单元')) or len(lname) < 2
+        has_progress = bool(l.get('progress') and l.get('progress', {}).get('started'))
+
+        # 1) 课名直接出现在记录的知识点/位置/简报里（最强依据，未学课有错题也照样挂得上）
+        if not is_generic_lesson and lname and len(lname) >= 2 and lname in r_all_norm:
+            score += 12
+            how = '记录直接提及课名「%s」' % lname
+        else:
+            # 2) 非泛化课名，去掉「认识/学习/初步」后的核心词（>=2 字且不在泛词表）直接出现在知识点里
+            core = re.sub(r'^(认识|学习|初步)', '', lname)
+            if (not is_generic_lesson) and core and len(core) >= 2 and core not in _KN_STOP_TOKENS and core in rk:
+                score += 8
+                how = '知识点含课名核心词「%s」' % core
+            # 3) 只有「这节课确实学过（有进度）」才关联同单元（同年级册次）的档位/错题记录，承接其下次检测日期；
+            #    绝不把一条错题/档位仅凭同单元或泛词染红一串没学过的课。
+            elif has_progress and u_cn and u_cn in r_loc:
+                score += 7
+                how = '本课已有学习进度，且与记录同属%s（同册），承接该单元检测/复习安排' % u_cn
+
+        if score >= 6:
+            out.append((score, rec, how))
+    # 按分数降序，高分优先
+    out.sort(key=lambda x: -x[0])
+    return out[:3]
+
+
+def _knet_classify(l, m_list, l_list):
+    """五状态互斥分类：优先级自上而下，每个考点只属于一类，返回 (state, reason, evidenceList, actionStage)。"""
+    today = datetime.date.today().isoformat()
+    all_errs = list(l_list)
+    open_errs = [x for x in all_errs if not any(k in (x.get('status') or '') for k in ('关闭', '讲得出', '会变', '已掌握'))]
+    prog = l.get('progress')
+    tiers = [m.get('tier') for m in m_list if m.get('tier') in ('见过', '会做', '会变', '讲得出')]
+    prog_tier = (prog.get('tier') or '') if prog else ''
+    if prog_tier in ('见过', '会做', '会变', '讲得出'):
+        tiers.append(prog_tier)
+    best_tier = ''
+    for t in ('讲得出', '会变', '会做', '见过'):
+        if t in tiers:
+            best_tier = t
+            break
+    has_started = bool(prog and (prog.get('started') or prog.get('doneSteps', 0) > 0))
+
+    evidence = []
+    if prog:
+        steps = prog.get('steps') or {}
+        pv = (steps.get('preview') or {}).get('raw') or '未'
+        ln = (steps.get('learn') or {}).get('raw') or '未'
+        dr = (steps.get('drill') or {}).get('raw') or '未'
+        evidence.append('课时进度（页码已核对）：预习「%s」· 学课「%s」· 练习「%s」，档位「%s」' % (pv[:20], ln[:20], dr[:20], prog.get('tier') or '—'))
+    for m in m_list:
+        evidence.append('掌握档位：%s「%s」（判定 %s，下次检测 %s）——%s' % (
+            m.get('topic') or '', m.get('tier') or '', m.get('date') or '', m.get('nextReview') or '未写', (m.get('basis') or '')[:50]))
+    for x in all_errs:
+        evidence.append('错题台账 %s（%s）：状态「%s」，知识点「%s」，下次复习 %s' % (
+            x.get('id') or '', x.get('location') or '', x.get('status') or '', (x.get('topic') or '')[:30], x.get('nextReview') or '未写'))
+
+    # 1. 未掌握：未解决错题 或 掌握档位「见过」
+    if open_errs or best_tier == '见过':
+        r_parts = []
+        if open_errs:
+            ids = '、'.join(x.get('id') or '' for x in open_errs[:2])
+            r_parts.append('%s 错题尚未过关（%s）' % (ids, open_errs[0].get('status') or '待辅导'))
+        if best_tier == '见过':
+            r_parts.append('档位「见过」（眼熟但还不能独立调出）')
+        return 'unmastered', '；'.join(r_parts), evidence, 'drill'
+
+    # 2. 需要复核：已有学习/档位/错题记录，且明确写下的下次检测/复测日期已到
+    dates = []
+    for m in m_list:
+        ds = m.get('nextReview') or ''
+        mm = re.search(r'\d{4}-\d{2}-\d{2}', ds)
+        if mm:
+            dates.append((mm.group(0), '掌握档位下次检测'))
+    for x in all_errs:
+        ds = x.get('nextReview') or ''
+        mm = re.search(r'\d{4}-\d{2}-\d{2}', ds)
+        if mm:
+            dates.append((mm.group(0), '错题下次复习'))
+    dates.sort(key=lambda z: z[0])
+    if dates and (m_list or has_started or all_errs):
+        earliest, src_label = dates[0]
+        due_st, due_days = _due_status(earliest)
+        if due_st in ('overdue', 'today'):
+            when = '今天到期' if due_st == 'today' else ('已过期 %d 天' % abs(due_days or 0))
+            return 'review', '%s %s（%s），需要复核确认' % (src_label, earliest, when), evidence, 'drill'
+
+    # 3. 已掌握：档位「会变/讲得出」且无未解错题、未到期复核
+    if best_tier in ('会变', '讲得出'):
+        top_m = next((x for x in m_list if x.get('tier') == best_tier), m_list[0] if m_list else None)
+        dt = (top_m.get('date') if top_m else '') or ''
+        nxt = (top_m.get('nextReview') if top_m else '') or ''
+        src_lbl = '掌握档位表' if top_m else '课时进度表'
+        r = '%s判定「%s」' % (src_lbl, best_tier)
+        if dt:
+            r += '（%s）' % dt
+        if nxt:
+            r += '，下次检测 %s 尚未到期' % nxt
+        return 'mastered', r, evidence, 'drill'
+
+    # 4. 未接触：无进度、无档位、无错题记录
+    if not has_started and not m_list and not all_errs:
+        return 'unseen', '尚无课时进度、掌握档位或错题记录', evidence, 'preview'
+
+    # 5. 待验证：已接触但证据不足以判稳定掌握（剩下的已接触项）
+    if best_tier == '会做':
+        r = '档位刚到「会做」（能独立做但还需变式或复述验证是否真稳）'
+        stage = 'drill'
+    else:
+        pv_st = (prog.get('steps', {}).get('preview') or {}).get('done') if prog else False
+        ln_st = (prog.get('steps', {}).get('learn') or {}).get('done') if prog else False
+        dr_st = (prog.get('steps', {}).get('drill') or {}).get('done') if prog else False
+        bits = []
+        if pv_st:
+            bits.append('已预习')
+        if ln_st:
+            bits.append('已学课')
+        if dr_st:
+            bits.append('已练习')
+        r = '%s，但还没有明确掌握档位判定，需小测验证' % ('、'.join(bits) if bits else '有接触记录')
+        stage = 'drill' if ln_st else 'learn'
+    return 'verify', r, evidence, stage
+
+
+def build_knowledge_net(study_root):
+    progress = parse_progress(study_root)
+    textbooks = parse_textbooks(study_root, progress)
+    mastery_items = parse_mastery(study_root).get('items', [])
+    ledger_items = parse_ledger(study_root).get('items', [])
+
+    all_items = []
+    books_meta = []
+    used_m_ids = set()
+    used_l_ids = set()
+    used_prog_ids = set()
+
+    for tb in textbooks:
+        title = tb['title']
+        subj = _book_subject_from_title(title)
+        vol, grade_num = _parse_volume_and_grade(title)
+        books_meta.append({
+            'title': title, 'subject': subj, 'volume': vol,
+            'grade': grade_num, 'unitCount': len(tb.get('units', [])),
+        })
+        for u in tb.get('units', []):
+            for l in u.get('lessons', []):
+                if not l.get('parsed'):
+                    continue
+                l_info = dict(l)
+                l_info['unitName'] = u['name']
+                l_info['subject'] = subj
+                l_info['volume'] = vol
+                l_info['gradeNum'] = grade_num
+                m_hits = _match_records_to_lesson(l_info, tb, mastery_items, 'mastery')
+                l_hits = _match_records_to_lesson(l_info, tb, ledger_items, 'ledger')
+                m_list = [x[1] for x in m_hits]
+                l_list = [x[1] for x in l_hits]
+                for m in m_list:
+                    used_m_ids.add(id(m))
+                for x in l_list:
+                    used_l_ids.add(id(x))
+                state, reason, evidence, stage = _knet_classify(l_info, m_list, l_list)
+                sl, scol, sbg = KN_STATES[state]
+                prog = l.get('progress')
+                if prog:
+                    used_prog_ids.add(id(prog))
+                all_items.append({
+                    'id': l['lessonId'],
+                    'bookTitle': title, 'subject': subj, 'volume': vol, 'grade': grade_num,
+                    'unitName': u['name'], 'lessonName': l['name'], 'page': l.get('page') or '',
+                    'topic': l.get('topic') or '', 'keyPoint': l.get('keyPoint') or '',
+                    'prereq': l.get('prereq') or '', 'confuse': l.get('confuse') or '',
+                    'method': l.get('method') or '', 'pdf': l.get('pdf'),
+                    'hasProgress': bool(prog),
+                    'steps': {k: (prog['steps'][k]['done'] if prog and prog.get('steps') else False) for k in ('preview', 'learn', 'drill')},
+                    'state': state, 'stateLabel': sl, 'color': scol, 'bg': sbg,
+                    'reason': reason, 'evidence': evidence, 'actionStage': stage,
+                    'fromExtra': False,
+                })
+
+    # 档案里有、但没匹配到当前 8 本课本任何课时的考点单独列一组，不强行塞错课本也不悄悄丢掉
+    extra_map = {}
+    for m in mastery_items:
+        if id(m) not in used_m_ids and (m.get('topic') or '').strip():
+            subj = m.get('subject') or '数学'
+            key = (subj or '') + '|' + _norm_topic_kw(m['topic'])
+            extra_map.setdefault(key, {'m': [], 'l': [], 'topic': m['topic'], 'subject': subj, 'location': m.get('location') or ''})['m'].append(m)
+    for x in ledger_items:
+        if id(x) not in used_l_ids and (x.get('topic') or '').strip():
+            subj = _rec_subject(x) or '数学'
+            # 先按 学科+归一化知识点 合并；找不到再退到 归一化知识点 匹配已建的档位补充项
+            key = (subj or '') + '|' + _norm_topic_kw(x['topic'])
+            if key not in extra_map:
+                alt = next((kk for kk in extra_map if kk.endswith('|' + _norm_topic_kw(x['topic']))), None)
+                key = alt or key
+            extra_map.setdefault(key, {'m': [], 'l': [], 'topic': x['topic'], 'subject': subj, 'location': x.get('location') or ''})['l'].append(x)
+    # 课时进度表里已学过、但没匹配到当前 8 本课本课次的记录也收进补充考点，不丢进度
+    for p in progress:
+        if id(p) not in used_prog_ids and p.get('started'):
+            subj = p.get('subject') or ''
+            lname_clean = _clean_lesson_name(p.get('lesson') or '')
+            key = 'prog|' + subj + '|' + lname_clean
+            extra_map.setdefault(key, {'m': [], 'l': [], 'topic': lname_clean or (p.get('lesson') or ''), 'subject': subj or '其他', 'location': (p.get('lesson') or '')[:24], 'prog': p})
+            extra_map[key]['prog'] = p
+
+    extra_items = []
+    for k, d in extra_map.items():
+        prog = d.get('prog')
+        # 有进度或档位/错题即说明接触过（progress 为 None 时 has_started=False，由 m_list/all_errs 判已接触）
+        state, reason, evidence, stage = _knet_classify({'progress': prog, 'name': d['topic'], 'topic': ''}, d['m'], d['l'])
+        sl, scol, sbg = KN_STATES[state]
+        vol, gn = _parse_volume_and_grade(d['location'])
+        extra_items.append({
+            'id': 'extra:' + str(len(extra_items)) + ':' + hashlib.md5(k.encode('utf-8')).hexdigest()[:8],
+            'bookTitle': '档案补充考点（未匹配到当前课本课次）', 'subject': d['subject'], 'volume': vol, 'grade': gn,
+            'unitName': d['location'][:24] or '来自课时进度/掌握档位/错题台账', 'lessonName': d['topic'][:28], 'page': '',
+            'topic': d['topic'], 'keyPoint': '', 'prereq': '', 'confuse': '', 'method': '', 'pdf': None,
+            'hasProgress': bool(prog),
+            'steps': {kk: (prog['steps'][kk]['done'] if prog and prog.get('steps') else False) for kk in ('preview', 'learn', 'drill')},
+            'state': state, 'stateLabel': sl, 'color': scol, 'bg': sbg,
+            'reason': reason, 'evidence': evidence, 'actionStage': stage,
+            'fromExtra': True,
+        })
+    if extra_items:
+        books_meta.append({'title': '档案补充考点（未匹配到当前课本课次）', 'subject': '其他', 'volume': '', 'grade': 0, 'unitCount': len(extra_items)})
+    all_items.extend(extra_items)
+
+    counts = {k: 0 for k in KN_STATES}
+    for it in all_items:
+        counts[it['state']] = counts.get(it['state'], 0) + 1
+    assert sum(counts.values()) == len(all_items), '五状态互斥计数之和必须等于考点总数'
+    return {
+        'ok': True,
+        'total': len(all_items),
+        'counts': counts,
+        'books': books_meta,
+        'items': all_items,
+    }
 
 
 def _infer_card_kind(folder, stem, meta, title):
     if meta.get('kind'):
         return meta['kind']
     combined = stem + ' ' + title
+    if '动态演示' in combined or '交互演示' in combined:
+        return '交互动态演示'
     if '避坑' in combined:
         return '考前个人避坑卡'
     if '总复习' in combined or '复习卡' in combined:
@@ -1532,6 +2511,85 @@ def scan_outputs(study_root):
     return results
 
 
+_ORIG_GRADE_MAP = [
+    (12, '高三', ('高三', '十二年级', '12年级')),
+    (11, '高二', ('高二', '十一年级', '11年级')),
+    (10, '高一', ('高一', '十年级', '10年级')),
+    (9, '九年级', ('九年级', '初三', '9年级')),
+    (8, '八年级', ('八年级', '初二', '8年级')),
+    (7, '七年级', ('七年级', '初一', '7年级')),
+    (6, '六年级', ('六年级', '小六', '6年级', '六上', '六下')),
+    (5, '五年级', ('五年级', '小五', '5年级', '五上', '五下')),
+    (4, '四年级', ('四年级', '小四', '4年级', '四上', '四下')),
+    (3, '三年级', ('三年级', '小三', '3年级', '三上', '三下')),
+    (2, '二年级', ('二年级', '小二', '2年级', '二上', '二下')),
+    (1, '一年级', ('一年级', '小一', '1年级', '一上', '一下')),
+]
+_ORIG_SUBJECTS = (
+    '道德与法治', '思想政治', '语文', '数学', '英语',
+    '物理', '化学', '生物', '历史', '地理', '政治', '科学',
+)
+
+
+def _sanitize_scope_dir(s):
+    s = re.sub(r'[\x00-\x1f/\\<>:"|?*]+', '', str(s or '').strip())
+    if s in ('', '.', '..'):
+        return ''
+    return s[:32]
+
+
+def _extract_scope_from_text(text):
+    s = str(text or '')
+    grade = 0
+    grade_label = ''
+    for gnum, glbl, kws in _ORIG_GRADE_MAP:
+        if any(k in s for k in kws):
+            grade = gnum
+            grade_label = glbl
+            break
+    volume = ''
+    if '上册' in s or re.search(r'[一二三四五六七八九]上|初[一二三]上|高[一二三]上', s):
+        volume = '上册'
+    elif '下册' in s or re.search(r'[一二三四五六七八九]下|初[一二三]下|高[一二三]下', s):
+        volume = '下册'
+    elif '全册' in s or '全一册' in s or '必修' in s:
+        volume = '全册'
+    subject = ''
+    for subj in _ORIG_SUBJECTS:
+        if subj in s:
+            subject = '生物' if subj == '生物学' else subj
+            break
+    if not subject and '生物学' in s:
+        subject = '生物'
+    full_vol = (grade_label + volume) if (grade_label and volume) else grade_label
+    return {
+        'grade': grade,
+        'gradeLabel': grade_label,
+        'volume': volume,
+        'fullVolume': full_vol,
+        'subject': subject,
+    }
+
+
+def _parse_original_scope(rel, name, sub_path=''):
+    # 优先用子目录（原件/试卷/二年级上册/数学/...），缺项再用文件名补齐
+    dir_meta = _extract_scope_from_text(sub_path)
+    file_meta = _extract_scope_from_text(name)
+    grade = dir_meta['grade'] or file_meta['grade']
+    grade_label = dir_meta['gradeLabel'] or file_meta['gradeLabel']
+    volume = dir_meta['volume'] or file_meta['volume']
+    subject = dir_meta['subject'] or file_meta['subject']
+    full_vol = (grade_label + volume) if (grade_label and volume) else grade_label
+    return {
+        'grade': grade,
+        'gradeLabel': grade_label,
+        'volume': volume,
+        'fullVolume': full_vol,
+        'subject': subject,
+        'classified': bool(grade and subject),
+    }
+
+
 def scan_originals(study_root):
     orig_dir = os.path.join(study_root, '原件')
     cats = [('课本', '教材与电子课本'), ('试卷', '月考 / 期中 / 期末与单元卷'),
@@ -1541,25 +2599,38 @@ def scan_originals(study_root):
         sub = os.path.join(orig_dir, name)
         items = []
         if os.path.isdir(sub):
-            for fn in sorted(os.listdir(sub)):
-                if fn.startswith('.'):
-                    continue
-                full = os.path.join(sub, fn)
-                if not os.path.isfile(full):
-                    continue
-                ext = os.path.splitext(fn)[1].lower()
-                rel = '原件/' + name + '/' + fn
-                st = os.stat(full)
-                items.append({
-                    'name': fn,
-                    'rel': rel,
-                    'ext': ext.lstrip('.'),
-                    'kind': kind_of(ext),
-                    'size': st.st_size,
-                    'sizeText': human_size(st.st_size),
-                    'mtime': int(st.st_mtime * 1000),
-                    'url': '/fs/' + urllib.parse.quote(rel),
-                })
+            for dirpath, dirnames, filenames in os.walk(sub):
+                dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+                rel_dir = os.path.relpath(dirpath, sub)
+                sub_path = '' if rel_dir == '.' else rel_dir.replace(os.sep, '/')
+                for fn in sorted(filenames):
+                    if fn.startswith('.') or fn.endswith('.uploading'):
+                        continue
+                    full = os.path.join(dirpath, fn)
+                    if not os.path.isfile(full):
+                        continue
+                    ext = os.path.splitext(fn)[1].lower()
+                    rel = '原件/' + name + ('/' + sub_path if sub_path else '') + '/' + fn
+                    st = os.stat(full)
+                    scope = _parse_original_scope(rel, fn, sub_path)
+                    items.append({
+                        'name': fn,
+                        'rel': rel,
+                        'subPath': sub_path,
+                        'ext': ext.lstrip('.'),
+                        'kind': kind_of(ext),
+                        'size': st.st_size,
+                        'sizeText': human_size(st.st_size),
+                        'mtime': int(st.st_mtime * 1000),
+                        'url': '/fs/' + urllib.parse.quote(rel),
+                        'grade': scope['grade'],
+                        'gradeLabel': scope['gradeLabel'],
+                        'volume': scope['volume'],
+                        'fullVolume': scope['fullVolume'],
+                        'subject': scope['subject'],
+                        'classified': scope['classified'],
+                    })
+        items.sort(key=lambda x: (0 if x['classified'] else 1, -x['mtime'], x['name']))
         groups.append({'name': name, 'desc': desc, 'items': items, 'count': len(items)})
     return groups
 
@@ -1656,6 +2727,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self.api_study_outputs())
             if path == '/api/study/map':
                 return self._json(self.api_study_map())
+            if path == '/api/study/knowledge-net':
+                return self._json(self.api_knowledge_net())
+            if path == '/api/study/paper-bank':
+                return self._json(self.api_paper_bank())
+            if path == '/api/study/lesson-quiz':
+                return self._json(self.api_lesson_quiz(qs))
+            if path == '/api/study/card-state':
+                return self._json(self.api_card_state_get(qs))
+            if path == '/api/study/pending-receipts':
+                return self._json(self.api_pending_receipts(qs))
             if path == '/api/study/ledger':
                 return self._json(self.api_study_ledger())
             if path == '/api/study/originals':
@@ -1680,7 +2761,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(parsed.path)
+        qs = urllib.parse.parse_qs(parsed.query)
         try:
+            if path == '/api/study/upload-original':
+                if not self._card_origin_allowed():
+                    return self._err('来源不被允许', 403)
+                return self._json(self.api_study_upload_original(qs))
             body = self._body()
             if path == '/api/daily':
                 return self._json(self.api_daily_save(body))
@@ -1706,6 +2792,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self.api_logs_post(body))
             if path == '/api/open':
                 return self._json(self.api_open(body))
+            if path in ('/api/study/card-state', '/api/study/card-feedback', '/api/study/receipt-status', '/api/study/reclassify-original'):
+                if not self._card_origin_allowed():
+                    return self._err('来源不被允许', 403)
+            if path == '/api/study/reclassify-original':
+                return self._json(self.api_study_reclassify_original(body))
+            if path == '/api/study/card-state':
+                return self._json(self.api_card_state_save(body))
+            if path == '/api/study/card-feedback':
+                return self._json(self.api_card_feedback(body))
+            if path == '/api/study/receipt-status':
+                return self._json(self.api_receipt_status(body))
             if path == '/api/study/lesson-step':
                 sr = _study_root()
                 res = update_lesson_step(
@@ -2570,6 +3667,8 @@ class Handler(BaseHTTPRequestHandler):
         rel = (body.get('path') or '').strip()
         mode = (body.get('mode') or 'reveal').strip()
         _, target = safe_join_under_root(rel)
+        if body.get('ensureDir') and rel in ('原件/课本', '原件/课本/用户上传', '原件/试卷'):
+            os.makedirs(target, exist_ok=True)
         if not os.path.exists(target):
             raise FileNotFoundError('路径不存在')
         if sys.platform == 'darwin':
@@ -2591,6 +3690,426 @@ class Handler(BaseHTTPRequestHandler):
         append_log(action, rel_to_root(target) or '/', '', 'ok')
         return {'ok': True}
 
+    def end_headers(self):
+        origin = self.headers.get('Origin') or ''
+        if origin in ('http://127.0.0.1:8888', 'http://localhost:8888', 'null'):
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+            self.send_header('Access-Control-Max-Age', '600')
+            self.send_header('Vary', 'Origin')
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        origin = self.headers.get('Origin') or ''
+        if origin and origin not in ('http://127.0.0.1:8888', 'http://localhost:8888', 'null'):
+            self.send_response(403)
+            self.end_headers()
+            return
+        self.send_response(204)
+        self.end_headers()
+
+    def _card_origin_allowed(self):
+        origin = self.headers.get('Origin') or ''
+        return origin in ('', 'http://127.0.0.1:8888', 'http://localhost:8888', 'null')
+
+    def api_study_upload_original(self, qs):
+        cat = ((qs.get('category') or [''])[0] or '').strip()
+        raw_name = ((qs.get('filename') or [''])[0] or '').strip()
+        raw_fv = _sanitize_scope_dir((qs.get('fullVolume') or [''])[0] or '')
+        raw_subj = _sanitize_scope_dir((qs.get('subject') or [''])[0] or '')
+        allowed_map = {
+            '课本': (['原件', '课本'], {'.pdf', '.png', '.jpg', '.jpeg', '.webp', '.heic'}),
+            '试卷': (['原件', '试卷'], {'.pdf', '.png', '.jpg', '.jpeg', '.webp', '.heic', '.doc', '.docx'}),
+            '错题': (['原件', '错题'], {'.pdf', '.png', '.jpg', '.jpeg', '.webp', '.heic'}),
+        }
+        if cat not in allowed_map:
+            raise ValueError('不支持的上传分类，只支持课本、试卷、错题')
+        safe_name = os.path.basename(raw_name.replace('\\', '/')).strip()
+        safe_name = re.sub(r'[\x00-\x1f<>:"|?*]+', '_', safe_name).lstrip('.')
+        if not safe_name:
+            raise ValueError('文件名不能为空')
+        stem, ext = os.path.splitext(safe_name)
+        ext_l = ext.lower()
+        base_parts, allowed_exts = allowed_map[cat]
+        if ext_l not in allowed_exts:
+            raise ValueError('暂不支持该文件格式：%s' % (ext_l or '无后缀'))
+        sub_parts = list(base_parts)
+        if raw_fv and raw_subj:
+            sub_parts.extend([raw_fv, raw_subj])
+        elif raw_fv:
+            sub_parts.append(raw_fv)
+        elif raw_subj:
+            sub_parts.append(raw_subj)
+        elif cat == '课本':
+            sub_parts.append('用户上传')
+        try:
+            length = int(self.headers.get('Content-Length', 0) or 0)
+        except (TypeError, ValueError):
+            length = 0
+        if length <= 0:
+            raise ValueError('文件内容为空')
+        if length > 150 * 1024 * 1024:
+            raise ValueError('单个文件不能超过 150 MB')
+        sr = _study_root()
+        target_dir = os.path.join(sr, *sub_parts)
+        os.makedirs(target_dir, exist_ok=True)
+        final_name = safe_name
+        full_path = os.path.join(target_dir, final_name)
+        idx = 2
+        while os.path.exists(full_path):
+            final_name = '%s-%d%s' % (stem, idx, ext)
+            full_path = os.path.join(target_dir, final_name)
+            idx += 1
+        tmp_path = full_path + '.uploading'
+        written = 0
+        try:
+            with open(tmp_path, 'wb') as out_f:
+                remaining = length
+                while remaining > 0:
+                    chunk = self.rfile.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    out_f.write(chunk)
+                    written += len(chunk)
+                    remaining -= len(chunk)
+            if written != length:
+                raise ValueError('上传未完整接收，请重试')
+            os.replace(tmp_path, full_path)
+        except Exception:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+            raise
+        rel = '/'.join(sub_parts + [final_name])
+        sub_path = '/'.join(sub_parts[2:])
+        scope = _parse_original_scope(rel, final_name, sub_path)
+        append_log('上传原件', rel, '%s (%s)' % (cat, human_size(written)), 'ok')
+        return {
+            'ok': True,
+            'category': cat,
+            'name': final_name,
+            'rel': rel,
+            'subPath': sub_path,
+            'absPath': full_path,
+            'ext': ext_l.lstrip('.'),
+            'kind': kind_of(ext_l),
+            'size': written,
+            'sizeText': human_size(written),
+            'url': '/fs/' + urllib.parse.quote(rel),
+            'grade': scope['grade'],
+            'gradeLabel': scope['gradeLabel'],
+            'volume': scope['volume'],
+            'fullVolume': scope['fullVolume'],
+            'subject': scope['subject'],
+            'classified': scope['classified'],
+        }
+
+    def api_study_reclassify_original(self, body):
+        rel = str(body.get('path') or '').strip().lstrip('/')
+        raw_fv = _sanitize_scope_dir(body.get('fullVolume') or '')
+        raw_subj = _sanitize_scope_dir(body.get('subject') or '')
+        if not rel or not raw_fv or not raw_subj:
+            raise ValueError('请同时选好年级册次和学科')
+        parts = [p for p in rel.replace('\\', '/').split('/') if p]
+        if len(parts) < 3 or parts[0] != '原件' or parts[1] not in ('课本', '试卷', '错题'):
+            raise ValueError('只能归类 原件/课本、原件/试卷 或 原件/错题 下的文件')
+        cat = parts[1]
+        sr = os.path.realpath(_study_root())
+        src_abs = os.path.realpath(os.path.join(sr, *parts))
+        orig_cat_root = os.path.realpath(os.path.join(sr, '原件', cat))
+        if not src_abs.startswith(orig_cat_root + os.sep) or not os.path.isfile(src_abs):
+            raise FileNotFoundError('原文件不存在或不在允许范围内')
+        fn = os.path.basename(src_abs)
+        stem, ext = os.path.splitext(fn)
+        target_dir = os.path.join(orig_cat_root, raw_fv, raw_subj)
+        os.makedirs(target_dir, exist_ok=True)
+        final_name = fn
+        dst_abs = os.path.join(target_dir, final_name)
+        if os.path.realpath(dst_abs) != src_abs:
+            idx = 2
+            while os.path.exists(dst_abs):
+                final_name = '%s-%d%s' % (stem, idx, ext)
+                dst_abs = os.path.join(target_dir, final_name)
+                idx += 1
+            old_dir = os.path.dirname(src_abs)
+            os.replace(src_abs, dst_abs)
+            # 若原空子目录不再含文件则顺手清理，不动 原件/<cat> 根目录
+            cur_d = old_dir
+            while cur_d.startswith(orig_cat_root + os.sep):
+                try:
+                    if not os.listdir(cur_d):
+                        os.rmdir(cur_d)
+                        cur_d = os.path.dirname(cur_d)
+                    else:
+                        break
+                except OSError:
+                    break
+        new_rel = '原件/%s/%s/%s/%s' % (cat, raw_fv, raw_subj, final_name)
+        sub_path = '%s/%s' % (raw_fv, raw_subj)
+        scope = _parse_original_scope(new_rel, final_name, sub_path)
+        append_log('归类原件', new_rel, '原路径：%s' % rel, 'ok')
+        return {
+            'ok': True,
+            'oldRel': rel,
+            'rel': new_rel,
+            'name': final_name,
+            'subPath': sub_path,
+            'url': '/fs/' + urllib.parse.quote(new_rel),
+            'grade': scope['grade'],
+            'gradeLabel': scope['gradeLabel'],
+            'volume': scope['volume'],
+            'fullVolume': scope['fullVolume'],
+            'subject': scope['subject'],
+            'classified': scope['classified'],
+        }
+
+    def api_card_state_get(self, qs):
+        sr = _study_root()
+        lid = (qs.get('lessonId') or [''])[0]
+        cid = (qs.get('cardId') or [''])[0]
+        if not lid or not cid:
+            return {'ok': False, 'state': None}
+        _, sdir = _receipt_dirs(sr)
+        fn = hashlib.md5((lid + '#' + cid).encode('utf-8')).hexdigest()[:20] + '.json'
+        p = os.path.join(sdir, fn)
+        if not os.path.isfile(p):
+            return {'ok': True, 'state': None}
+        try:
+            data = json.loads(_read_utf8(p) or '{}')
+            return {'ok': True, 'state': data.get('localState'), 'savedAt': data.get('savedAt'), 'feedbackText': data.get('feedbackText') or ''}
+        except Exception:
+            return {'ok': True, 'state': None}
+
+    def api_card_state_save(self, body):
+        sr = _study_root()
+        lid = str(body.get('lessonId') or '')
+        cid = str(body.get('cardId') or '')
+        if not lid or not cid:
+            raise ValueError('缺少课次或卡片标识')
+        _, sdir = _receipt_dirs(sr)
+        fn = hashlib.md5((lid + '#' + cid).encode('utf-8')).hexdigest()[:20] + '.json'
+        p = os.path.join(sdir, fn)
+        old = {}
+        if os.path.isfile(p):
+            try:
+                old = json.loads(_read_utf8(p) or '{}')
+            except Exception:
+                old = {}
+        now_s = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        hist = old.get('history') or []
+        hist.append(now_s)
+        payload = {
+            'lessonId': lid, 'cardId': cid,
+            'cardTitle': body.get('cardTitle') or '',
+            'lessonInfo': body.get('lessonInfo') or {},
+            'localState': body.get('localState') or {},
+            'feedbackText': body.get('feedbackText') or '',
+            'savedAt': now_s, 'history': hist[-50:],
+        }
+        tmp = p + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(payload, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, p)
+        return {'ok': True, 'savedAt': now_s}
+
+    def api_pending_receipts(self, qs=None):
+        sr = _study_root()
+        rdir, _ = _receipt_dirs(sr)
+        include_all = bool(qs and ((qs.get('all') or [''])[0] in ('1', 'true', 'yes')))
+        out = []
+        for fn in os.listdir(rdir):
+            if not fn.endswith('.json'):
+                continue
+            try:
+                d = json.loads(_read_utf8(os.path.join(rdir, fn)) or '{}')
+            except Exception:
+                continue
+            if not include_all and d.get('status') in ('已入档', '已忽略'):
+                continue
+            raw = d.get('feedbackText') or ''
+            if not raw:
+                continue
+            prompt = (
+                '$shiyuanskill 请按 references/page-spec.md 第五节「收到网页回传【学习卡完成反馈】怎么接球」核对下面这张网页学习卡的回执，'
+                '先对照原卡标准答案验算，再静默更新掌握档位、错难点台账、自查清单和需要的课时进度备注；已经由本地工作台标过的课时步骤不必重复写。\n'
+                '课本：%s\n课次：%s（%s，页码 %s）\n卡片：%s\n回执 ID：%s\n\n%s'
+            ) % (
+                d.get('bookTitle') or '（未注明，请按课名和学科核对课本结构）',
+                d.get('lessonName') or '（请从卡片标题判断，不确定就问一句）',
+                d.get('subject') or '', d.get('page') or '',
+                d.get('cardTitle') or '', d.get('id') or '', raw,
+            )
+            if d.get('selfMarks'):
+                sm_txt = '；'.join('%s题:%s' % (k, v) for k, v in (d['selfMarks'] or {}).items())
+                prompt += '\n\n【页面自评标记】' + sm_txt
+            snippet = re.sub(r'\s+', ' ', raw).strip()[:160]
+            out.append({
+                'id': d.get('id'), 'createdAt': d.get('createdAt'),
+                'bookTitle': d.get('bookTitle') or '',
+                'lessonName': d.get('lessonName'), 'subject': d.get('subject'),
+                'page': d.get('page'), 'kind': d.get('kind'),
+                'cardTitle': d.get('cardTitle'), 'stepMarked': bool(d.get('stepMarked')),
+                'status': d.get('status'), 'snippet': snippet,
+                'selfMarks': d.get('selfMarks') or {}, 'prompt': prompt,
+            })
+        out.sort(key=lambda x: x.get('createdAt') or '', reverse=True)
+        return {'ok': True, 'items': out[:30]}
+
+    def api_receipt_status(self, body):
+        sr = _study_root()
+        rdir, _ = _receipt_dirs(sr)
+        rid = re.sub(r'[^a-zA-Z0-9_-]', '', str(body.get('id') or ''))
+        st = str(body.get('status') or '已入档')
+        if st not in ('已入档', '已忽略'):
+            raise ValueError('无效的回执状态')
+        p = os.path.join(rdir, rid + '.json')
+        if not os.path.isfile(p):
+            raise ValueError('找不到这条回执')
+        d = json.loads(_read_utf8(p) or '{}')
+        d['status'] = st
+        d['statusAt'] = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        with open(p, 'w', encoding='utf-8') as f:
+            json.dump(d, f, ensure_ascii=False, indent=1)
+        _append_receipt_md(sr, ['> 状态更新：回执 %s → %s（%s）' % (rid, st, d['statusAt'])])
+        return {'ok': True}
+
+    def api_card_feedback(self, body):
+        sr = _study_root()
+        action = str(body.get('action') or 'complete')
+        if action not in ('complete', 'paste'):
+            raise ValueError('无效的提交类型')
+        if not self._card_origin_allowed():
+            return {'ok': False, 'error': '来源不被允许'}
+        fb_text = str(body.get('feedbackText') or '').strip()
+        if not fb_text:
+            raise ValueError('回执内容为空')
+        lesson_name = str(body.get('lessonName') or '').strip()
+        subject = str(body.get('subject') or '').strip() or '数学'
+        page = str(body.get('page') or '').strip()
+        kind = str(body.get('kind') or '').strip()
+        card_title = str(body.get('cardTitle') or '').strip()
+        if lesson_name.startswith('【学习卡完成反馈】'):
+            lesson_name = ''
+
+        # parse header of pasted feedback if lesson missing
+        if not lesson_name and fb_text.startswith('【学习卡完成反馈】'):
+            card_title = card_title or fb_text.splitlines()[0].split('｜', 1)[-1].strip()
+
+        backup_study_files(sr, ['档案/课时进度.md', '档案/学习回执.md'])
+        step_key = _step_for_kind(kind, card_title, str(body.get('folder') or '')) if action == 'complete' else None
+        step_marked = False
+        status_note = ''
+        now_s = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        note_summary = '网页回执：' + (card_title or kind or '学习卡')[:20]
+        cb_m = re.search(r'自评已勾（(\d+/\d+)）', fb_text)
+        if cb_m:
+            note_summary += ' 自评勾了 ' + cb_m.group(1)
+
+        if step_key and lesson_name:
+            # Save draft-state too so answers persist on disk
+            lid = str(body.get('lessonId') or ('%s|%s|%s' % (body.get('bookTitle') or '', lesson_name, page)))
+            cid = str(body.get('cardId') or hashlib.md5(card_title.encode('utf-8')).hexdigest()[:10])
+            self.api_card_state_save({
+                'lessonId': lid, 'cardId': cid, 'cardTitle': card_title,
+                'lessonInfo': body.get('lessonInfo') or {},
+                'localState': body.get('localState') or {}, 'feedbackText': fb_text,
+            })
+            res = update_lesson_step(sr, lesson_name, step_key, 'done', subject=subject, page=page, note_append=note_summary)
+            step_marked = bool(res and res.get('ok'))
+            col_cn = {'preview': '预习', 'learn': '学课', 'drill': '练习'}[step_key]
+            status_note = '已标记《%s》%s格完成；掌握档位/错题台账待 AI 核对' % (lesson_name, col_cn)
+        else:
+            status_note = '已存入本地学习回执；掌握档位/错题台账与进度待 AI 核对'
+
+        rdir, _ = _receipt_dirs(sr)
+        rid = 'r_' + datetime.datetime.now().strftime('%m%d%H%M%S') + '_' + uuid.uuid4().hex[:4]
+        rec = {
+            'id': rid, 'createdAt': now_s, 'action': action,
+            'cardId': body.get('cardId') or '', 'cardTitle': card_title,
+            'kind': kind, 'bookTitle': body.get('bookTitle') or '',
+            'lessonName': lesson_name, 'subject': subject, 'page': page,
+            'feedbackText': fb_text, 'localState': body.get('localState') or {},
+            'selfMarks': body.get('selfMarks') or {},
+            'stepMarked': step_marked, 'status': '待 AI 核对',
+        }
+        with open(os.path.join(rdir, rid + '.json'), 'w', encoding='utf-8') as f:
+            json.dump(rec, f, ensure_ascii=False, indent=1)
+
+        md_lines = [
+            '## 回执 %s · %s' % (rid, now_s),
+            '- 动作：%s（%s）' % ('完成本卡并更新' if action == 'complete' else '粘贴回执入库', kind or '学习卡'),
+            '- 课本 / 课次：%s / %s（%s，%s）' % (rec['bookTitle'] or '未注明', lesson_name or '未指定', subject, page or '无页码'),
+            '- 状态：%s' % status_note,
+        ]
+        if cb_m:
+            md_lines.append('- 自评勾选：%s' % cb_m.group(1))
+        if body.get('selfMarks'):
+            sm_txt = '；'.join('%s题:%s' % (k, v) for k, v in (body['selfMarks'] or {}).items())
+            md_lines.append('- 课内练习自评：%s' % sm_txt)
+        md_lines.append('- 原始回执：')
+        for ln in fb_text.splitlines()[:80]:
+            md_lines.append('  > ' + ln)
+        _append_receipt_md(sr, md_lines)
+        append_log('卡片回执入库', rid, status_note, 'ok')
+        return {'ok': True, 'id': rid, 'stepMarked': step_marked, 'statusText': status_note}
+
+    def api_knowledge_net(self):
+        return build_knowledge_net(_study_root())
+
+    def api_paper_bank(self):
+        return build_paper_bank(_study_root())
+
+    def api_lesson_quiz(self, qs):
+        sr = _study_root()
+        lid = (qs.get('lessonId') or [''])[0]
+        tbs = parse_textbooks(sr, parse_progress(sr))
+        target = None
+        tb_title = ''
+        for tb in tbs:
+            for u in tb['units']:
+                for l in u['lessons']:
+                    if l.get('lessonId') == lid:
+                        target = (tb, u, l)
+                        break
+                if target:
+                    break
+            if target:
+                break
+        if not target:
+            raise ValueError('找不到对应课次')
+        tb, u, l = target
+        outputs = match_outputs_to_lessons(tbs, scan_outputs(sr))
+        cards = []
+        for o in outputs:
+            m = o.get('lessonMatch')
+            ok_m = bool(m and m['lessonId'] == lid)
+            if not ok_m and not any(x.get('lessonMatch') for x in outputs):
+                ok_m = l['name'] in (o.get('title') or '')
+            if ok_m and o.get('files', {}).get('md'):
+                cards.append(o)
+        questions = []
+        sources = []
+        for o in cards[:4]:
+            raw = _read_utf8(os.path.join(sr, o['files']['md']['rel']))
+            qs_part = extract_quiz_from_md(raw, limit=8 - len(questions))
+            for q in qs_part:
+                q['sourceTitle'] = o['title']
+                questions.append(q)
+                if o['title'] not in sources:
+                    sources.append(o['title'])
+            if len(questions) >= 8:
+                break
+        return {
+            'ok': True,
+            'lesson': {'name': l['name'], 'topic': l.get('topic') or '', 'keyPoint': l.get('keyPoint') or '',
+                       'method': l.get('method') or '', 'confuse': l.get('confuse') or '', 'page': l.get('page') or '',
+                       'lessonId': lid, 'bookTitle': tb['title'], 'subject': _book_subject_from_title(tb['title'])},
+            'questions': questions, 'sources': sources,
+        }
+
     # ---------- shiyuanskill 学习成果聚合接口（只读） ----------
     def api_study_dashboard(self):
         sr = _study_root()
@@ -2602,6 +4121,7 @@ class Handler(BaseHTTPRequestHandler):
         outputs = scan_outputs(sr)
         checklist = parse_checklist(sr)
         originals = scan_originals(sr)
+        match_outputs_to_lessons(textbooks, outputs)
 
         progress_summary = [
             {
@@ -2688,6 +4208,7 @@ class Handler(BaseHTTPRequestHandler):
     def api_study_outputs(self):
         sr = _study_root()
         outputs = scan_outputs(sr)
+        match_outputs_to_lessons(parse_textbooks(sr, parse_progress(sr)), outputs)
         buckets = []
         for o in outputs:
             if o['bucket'] not in buckets:
@@ -2706,8 +4227,11 @@ class Handler(BaseHTTPRequestHandler):
         checklist = parse_checklist(sr)
         student = parse_student(sr)
         scores = parse_test_scores(sr)
+        session_logs = parse_session_logs(sr)
+        overview = parse_study_overview(sr)
         return {'ok': True, 'textbooks': textbooks, 'progress': progress,
-                'mastery': mastery, 'checklist': checklist, 'student': student, 'scores': scores}
+                'mastery': mastery, 'checklist': checklist, 'student': student,
+                'scores': scores, 'sessionLogs': session_logs, 'overview': overview}
 
     def api_study_ledger(self):
         sr = _study_root()
@@ -2724,6 +4248,7 @@ class Handler(BaseHTTPRequestHandler):
         cands.extend([
             os.path.join(BASE, 'shiyuanskill', 'skills'),
             os.path.join(os.path.dirname(BASE), 'shiyuanskill', 'skills'),
+            os.path.expanduser('~/.agents/skills'),
         ])
         for cand in cands:
             if os.path.isdir(cand):
@@ -2763,37 +4288,37 @@ class Handler(BaseHTTPRequestHandler):
                     make_item('学情全面诊断', '老档案汇总、拆旧卷或 5 题统一体检，出简洁零重复诊断报告（白底 HTML）',
                               'shiyuanskill/references/diagnose.md',
                               '$shiyuanskill 帮我做一次全面学情诊断，查清哪些已经掌握、哪些还没掌握', True, '', ['step1']),
-                    make_item('试卷分析', '逐题拆解整张考试卷，找出核心错因与先练哪 1 到 2 项',
+                    make_item('试卷分析', '防误读核对题面、同知识点对错边界对比、蒙对题排雷与先补哪 1 到 2 项，得分自动记入测验记录',
                               'shiyuanskill/references/exam.md',
-                              '$shiyuanskill 帮我分析这张考试卷，找出最先需要解决的问题', True, '', ['step1']),
+                              '$shiyuanskill 帮我分析这张考试卷，找出对错边界、蒙对盲区与最先需要解决的问题', True, '', ['step1']),
                     make_item('日常作业核对', '拍一页写完的作业出极简表格核对，糊字先确认，空白作业拒给答案',
                               'shiyuanskill/references/homework.md',
                               '$shiyuanskill 帮我核对一下这页刚写完的作业，挑最值得弄懂的 1 到 2 道题', True, '', ['step1']),
                     make_item('单元摸底自测', '没有错题记录时出 5 道梯度题一测建档，快速定位薄弱点',
                               'shiyuanskill/references/drill.md',
                               '$shiyuanskill 帮我出 5 道单元摸底题，测一下这一单元的掌握情况', True, '', ['step1']),
-                    make_item('陪同者校验', '1 分钟 4 行客观实况卡，说清学习者独立做对了什么、接下来陪同者优先配合练哪 1 件事',
+                    make_item('阶段复盘自检', '1 分钟 4 行客观做题实况卡，看清实际做了什么、哪些已独立掌握、接下来优先练哪 1 件事',
                               'shiyuanskill/references/case-schema.md',
-                              '$shiyuanskill 我是陪同者，帮我校验一下学习者今天或这周实际学得怎么样，接下来优先配合练哪一件事？', True, '', ['step1', 'step5']),
+                              '$shiyuanskill 帮我做一次阶段复盘自检，看看我今天或这周实际学得怎么样，接下来优先练哪一件事？', True, '', ['step1', 'step5']),
                     make_item('考前避坑', '把平时反复做错的地方浓缩成 1 页 A4 动笔前自查清单',
                               'shiyuanskill/references/case-schema.md',
-                              '$shiyuanskill 把学习者平时反复做错的地方整理成一页考前避坑自查卡', True, '', ['step1', 'step5']),
+                              '$shiyuanskill 把我平时反复做错的地方整理成一页考前避坑自查卡', True, '', ['step1', 'step5']),
                 ],
             },
             {
                 'id': 'learning',
                 'name': '辅导与日常学习',
-                'sub': '针对诊断出的薄弱点，学习者和陪同者互相配合一步步学明白、练扎实',
+                'sub': '针对诊断出的薄弱点，一问一答带着自己想明白、用费曼反讲和变式题练扎实',
                 'items': [
-                    make_item('错题辅导手卡', '学习者走五步引导；需要配合时直接拿带原题底牌的白底 HTML 辅导手卡',
+                    make_item('错题与难题辅导', '五步一问一答带着自己想明白，前三步不直接给答案，做完配同类变式检验并自动存简报',
                               'shiyuanskill/references/tutor.md',
-                              '$shiyuanskill 这道题没弄懂，请给我一份错题辅导手卡，方便学习者和陪同者互相配合', True, '', ['step3']),
+                              '$shiyuanskill 这道题我没弄懂，别直接告诉我答案，一步一步带着我想明白', True, '', ['step3']),
                     make_item('课前预习卡', '拍课本这一节，出不翻书也能自己读懂的双面 A4 预习学案',
                               'shiyuanskill/references/preview.md',
                               '$shiyuanskill 明天要学这一节，帮我做一张不翻课本也能看懂的课前预习卡', False, '', ['step2']),
-                    make_item('课程学习与单元复习', '七步讲透一节新课（含四象限与渐隐题），或结合历史错题出整章总复习卡',
+                    make_item('课程学习与费曼反讲', '七步讲透一节新课（含四象限与渐隐题）+ 用自己的话费曼反讲验收，也可出整章总复习卡',
                               'shiyuanskill/references/learn.md',
-                              '$shiyuanskill 这节课没听懂，请结合示范和讲义帮我把这一课讲透', False, '', ['step2']),
+                              '$shiyuanskill 这节课没听懂，请结合示范和讲义帮我把这一课讲透，最后让我用自己的话反讲一遍来检验', False, '', ['step2']),
                     make_item('巩固练习卷', '按历史错题出同类变式卷，带「确定会 / 不确定」标记，网页做完可一键回传',
                               'shiyuanskill/references/drill.md',
                               '$shiyuanskill 按之前做错的地方，帮我出一份巩固练习卷', False, '', ['step4']),
@@ -2811,18 +4336,24 @@ class Handler(BaseHTTPRequestHandler):
             {
                 'id': 'tools_meta',
                 'name': '配套工具与维护',
-                'sub': '练习单与字帖生成、课本准备、卡片规范与 Skill 一键更新',
+                'sub': '真题库下载抽题、练习单与字帖生成、课本准备、卡片规范与 Skill 一键更新',
                 'items': [
+                    make_item('开源 K12 真题库下载与抽题', '按学段/学科下载结构化真题库（33 包共 22,461 题，含高考真题、竞赛与同步知识点题），支持本地按年级册次和知识点秒级抽题与组卷',
+                              'study-question-bank/SKILL.md',
+                              '$study-question-bank 帮我查看并下载当前学段学科的开源题库，方便制作阶段综合卷和按知识点练习', False, '工具 Skill', []),
                     make_item('练习单与生字字帖生成', '把语文词语表、英语单词表、课后写字表一键生成可打印 A4 田字格练习单、四线三格默写单与描红字帖',
                               'study-worksheet/SKILL.md',
                               '$study-worksheet 帮我把这份词语表或单词表生成可打印的 A4 练习单或描红字帖', False, '工具 Skill', ['step4']),
                     make_item('教材与课本准备', '归档课本照片/PDF 并查缺页糊页；缺书且为人教版时按需备选获取电子教材',
                               'study-material/SKILL.md',
                               '$study-material 帮我整理课本照片或查找对应年级的人教版电子课本', False, '配套 Skill', ['step2']),
+                    make_item('电子课本批量下载', '从教材镜像直链按年级/科目/版本下载整本课本 PDF（平台原件、SHA-256 校验、断点续传），可接着轻解析目录进首页课次',
+                              'study-textbook-download/SKILL.md',
+                              '$study-textbook-download 帮我下载三年级语文、数学、英语的电子课本', False, '工具 Skill', []),
                     make_item('安全更新助手', '联网检查并安全更新仓库内全部 Skill（含国内镜像兜底），绝不动学习记录',
                               'shiyuanskill-update/SKILL.md',
                               '$shiyuanskill-update 检查并把 shiyuanskill 更新到最新版', False, '配套 Skill', []),
-                    make_item('卡片规范与网页回传', '11 类白底可互动/可打印学习卡规范，以及网页回传结果自动批改回写',
+                    make_item('卡片规范与网页回传', '10 类白底可互动/可打印学习卡规范，以及网页回传结果自动批改回写个人档案',
                               'shiyuanskill/references/page-spec.md',
                               '$shiyuanskill 帮我核对这张学习卡的完成反馈并更新学习记录', False, '规范', []),
                 ],
@@ -2830,7 +4361,7 @@ class Handler(BaseHTTPRequestHandler):
         ]
 
         # 自动发现 shiyuanskill/skills/ 下新增的其他子 Skill，避免日后扩充时漏展示
-        known_top = {'shiyuanskill', 'study-material', 'shiyuanskill-update', 'study-worksheet', 'study-tool-builder'}
+        known_top = {'shiyuanskill', 'study-material', 'study-textbook-download', 'study-question-bank', 'shiyuanskill-update', 'study-worksheet', 'study-tool-builder'}
         if sbase and os.path.isdir(sbase):
             for name in sorted(os.listdir(sbase)):
                 if name.startswith('.') or name in known_top:
@@ -2838,12 +4369,12 @@ class Handler(BaseHTTPRequestHandler):
                 skill_md = os.path.join(sbase, name, 'SKILL.md')
                 if os.path.isfile(skill_md):
                     groups[-1]['items'].append(make_item(
-                        name, '自动发现的扩展 Skill，点右侧复制口令调用或查看规则',
+                        name, '自动发现的扩展 Skill，点右侧复制提示词调用或查看规则',
                         f'{name}/SKILL.md', f'${name} ', False, '扩展 Skill'
                     ))
 
         # 扫描「工具/」目录下的单文件离线 HTML 与前端项目子目录（含 index.html）
-        tools_dir = _tools_dir()
+        tools_dir = os.path.join(BASE, '工具')
         local_tools = []
         if os.path.isdir(tools_dir):
             for fn in sorted(os.listdir(tools_dir)):
@@ -2906,7 +4437,7 @@ class Handler(BaseHTTPRequestHandler):
         return {'ok': True, 'rel': rel, 'name': os.path.basename(target), 'content': _read_utf8(target)}
 
     def serve_study_tool_file(self, qs):
-        tools_dir = _tools_dir()
+        tools_dir = os.path.realpath(os.path.join(BASE, '工具'))
         name = os.path.basename((qs.get('name') or [''])[0])
         target = os.path.realpath(os.path.join(tools_dir, name))
         if not name or not target.startswith(tools_dir + os.sep) or not os.path.isfile(target):
@@ -2920,7 +4451,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def serve_study_tool_asset(self, rel):
-        tools_dir = _tools_dir()
+        tools_dir = os.path.realpath(os.path.join(BASE, '工具'))
         rel_clean = (rel or '').lstrip('/')
         target = os.path.realpath(os.path.join(tools_dir, rel_clean))
         if not target.startswith(tools_dir + os.sep) and target != tools_dir:
@@ -2945,24 +4476,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def run_server(open_browser=True, custom_root=''):
+def run_server(open_browser=True):
     ensure_dirs()
-    target_root = os.path.expanduser(custom_root) if custom_root else _study_root()
-    if target_root:
-        os.makedirs(target_root, exist_ok=True)
-        write_json(SETTINGS_FILE, {'root': target_root})
-    elif not os.path.exists(SETTINGS_FILE):
-        write_json(SETTINGS_FILE, {'root': os.path.expanduser('~/Desktop/学习区')})
+    if not os.path.exists(SETTINGS_FILE):
+        write_json(SETTINGS_FILE, {'root': os.path.dirname(BASE)})
     httpd = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
     url = 'http://127.0.0.1:%d/' % PORT
     print('AI 学习个人助理已启动：%s' % url)
-    print('学习区目录：%s' % _study_root())
+    print('根目录：%s' % load_settings()['root'])
     print('按 Ctrl+C 停止')
     if open_browser:
         try:
-            import webbrowser
-            webbrowser.open(url)
-        except Exception:
+            subprocess.Popen(['open', url] if sys.platform == 'darwin' else ['xdg-open', url])
+        except OSError:
             pass
     try:
         httpd.serve_forever()
@@ -2973,9 +4499,4 @@ def run_server(open_browser=True, custom_root=''):
 
 
 if __name__ == '__main__':
-    custom_root = ''
-    if '--root' in sys.argv:
-        i = sys.argv.index('--root')
-        if i + 1 < len(sys.argv):
-            custom_root = sys.argv[i + 1]
-    run_server(open_browser=('--no-browser' not in sys.argv and '--no-open' not in sys.argv), custom_root=custom_root)
+    run_server(open_browser='--no-browser' not in sys.argv)
