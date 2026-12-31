@@ -17,7 +17,7 @@
 请按下面顺序帮我装好：
 1. 优先运行 npx skills add shiyuanecho/shiyuanskill 安装；
 2. 如果 npx 跑不通或连不上 GitHub，请改用 git clone 克隆仓库（官方地址 https://github.com/shiyuanecho/shiyuanskill.git ，连不上可试国内镜像 https://gitclone.com/github.com/shiyuanecho/shiyuanskill.git 或 https://kkgithub.com/shiyuanecho/shiyuanskill.git），把里面 skills/ 下的 shiyuanskill、study-material、study-textbook-download、study-question-bank、study-worksheet、study-tool-builder、shiyuanskill-update 七个文件夹装到你的 Skill 目录；
-3. 装好后帮我检查本地有没有建「学习区」文件夹（~/.shiyuanskill/config.json）；如果还没建，先问我要不要建在桌面「学习区」（或我指定的位置），建好后再问我要不要顺手打开本地学习工作台。
+3. 装好后帮我检查本地有没有建「学习区」文件夹（~/.shiyuanskill/config.json）；如果还没建，先问我 4 件事（怎么称呼我/昵称、现在几年级上册还是下册、主要学哪几科、所在省市或课本版本），确认后一步帮我建好桌面「学习区」（或我指定的位置）并按需下载对应的电子课本和练习题库，建好后再问我要不要顺手打开本地学习工作台。
 ```
 
 装好后**新开一次对话**，像平时说话一样发作业、错题或课本照片就能直接用。
@@ -46,7 +46,7 @@
 | 日常作业核对 | 拍一页写完的作业发给 AI | 先逐题核对、标出字迹不清的地方，再挑 1 到 2 道值得弄懂的题进辅导 |
 | 错题与难题辅导 | 「这道题错了 / 不会」 | 五步一问一答互动，前三步不给答案，第四步只讲没弄懂的那一步，第五步出同类变式题验收 |
 | 阶段复盘自检 | 「帮我做一次阶段复盘」「看看我今天/这周学得怎么样」 | 1 分钟 4 行客观实况卡：实际做了几道题、哪块已经独立做对、哪项还没完全掌握、接下来优先练哪 1 件事（只讲客观事实） |
-| 课前预习 / 学新课 | 「明天要学这一节」+ 拍课本 | 一页能脱离课本直接读懂的预习卡或学课讲义，支持浏览器勾选填答和 A4 双面打印 |
+| 课前预习 / 学新课 | 「明天要学这一节」+ 拍课本 | 建区时可按年级自动从独立课包库 `shiyuanecho/shiyuan-lessons` 拉取预制轻量 `.md` 源稿并在本地渲染成纯白底预习卡与新课讲义（未覆盖课次按课本即时生成），支持浏览器勾选填答和 A4 双面打印 |
 | 巩固练习 / 单元摸底 | 「练几道」「测一下第三单元」 | 有错题记录时按薄弱点出变式卷；没有记录时自动出 5 道摸底题定位薄弱点 |
 | 记忆抽背 / 默写 | 「背单词」「默写古诗」「抽背历史」 | 遮盖快抽、易混对比、错项循环复测，并可生成带语音朗读与自测核对的对折听写单 |
 | 阅读理解与作文 | 「这篇阅读没答全」「帮我看看作文」 | 拆审题、找文本依据、抓最小改动，不替你代写 |
@@ -97,7 +97,7 @@ skills/
 │   ├── version.json                  当前版本号与更新说明
 │   ├── assets/textbook-outlines/     内置已核对课本结构大纲库（按需随首启自动复制到学习区）
 │   ├── references/                   14 份分场景流程与规范（含首位学情全面诊断、精确绘图与交互 SVG 动态演示），按需加载
-│   ├── scripts/                      本地可选增强脚本（bootstrap_study.py 首启建区、render.py 网页与 PDF 渲染、interactive_demo.py 交互动画、math_figure.py 精确绘图、record_session.py 自动落档等）
+│   ├── scripts/                      本地可选增强脚本（bootstrap_study.py 首启建区、fetch_lesson_pack.py 预制课包拉取、render.py 网页与 PDF 渲染、interactive_demo.py 交互动画、math_figure.py 精确绘图、record_session.py 自动落档等）
 │   └── workbench/                    本地 8888 可视化学习工作台（零依赖，程序与学习区分离）
 ├── study-material/                   配套取材工具（课本照片/PDF 归档 + 人教社电子教材备选获取）
 ├── study-textbook-download/          全国小初高电子课本批量下载（双源合并 2,027+ 册、全国 31 省版本对照、高中九科、五·四学制、分卷自动拼合）

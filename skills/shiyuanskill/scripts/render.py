@@ -406,9 +406,30 @@ def render_example(buf: list[str]) -> str:
     return f'<div class="ex-box">{"".join(main_html)}{note_html}</div>'
 
 
-def render_grid(buf: list[str], tone: str = "blue") -> str:
-    tone = tone if tone in VALID_TONES else "blue"
-    cards = []
+def _parse_block_cards(buf: list[str]) -> list[tuple[str, list[str]]]:
+    """同时支持两种写法：① 多行 `### 标题` + 正文块；② 单行 `- **标题**：内容` / `标题｜内容`。"""
+    has_h3 = any(re.match(r"^#{2,4}\s+", ln.strip()) for ln in buf)
+    if has_h3:
+        groups: list[tuple[str, list[str]]] = []
+        cur_title = ""
+        cur_lines: list[str] = []
+        for raw in buf:
+            s = raw.strip()
+            if not s:
+                continue
+            mh = re.match(r"^#{2,4}\s+(.+)$", s)
+            if mh:
+                if cur_title or cur_lines:
+                    groups.append((cur_title, cur_lines))
+                cur_title = mh.group(1).strip()
+                cur_lines = []
+            else:
+                cur_lines.append(s)
+        if cur_title or cur_lines:
+            groups.append((cur_title, cur_lines))
+        return groups
+
+    groups = []
     for raw in buf:
         s = re.sub(r"^[-*]\s+", "", raw.strip())
         if not s:
@@ -422,41 +443,53 @@ def render_grid(buf: list[str], tone: str = "blue") -> str:
             title, desc = [p.strip() for p in s.split("：", 1)]
         else:
             title, desc = "", s
+        groups.append((title, [desc] if desc else []))
+    return groups
+
+
+def _render_cell_lines(lines: list[str]) -> str:
+    if not lines:
+        return ""
+    stripped = [re.sub(r"^[-*]\s+", "", ln) for ln in lines]
+    if all(re.match(r"^[-*]\s+", ln) for ln in lines):
+        items = "".join(f"<li>{inline(x)}</li>" for x in stripped)
+        return f'<ul class="cell-list">{items}</ul>'
+    return "".join(f"<p>{inline(x)}</p>" for x in stripped)
+
+
+def render_grid(buf: list[str], tone: str = "blue") -> str:
+    tone = tone if tone in VALID_TONES else "blue"
+    cards = []
+    for title, lines in _parse_block_cards(buf):
+        body_html = _render_cell_lines(lines)
         cards.append(
             f'<div class="grid-card tone-{tone}">'
             f'{f"<h4>{inline(title)}</h4>" if title else ""}'
-            f"<p>{inline(desc)}</p>"
+            f"{body_html}"
             "</div>"
         )
     return f'<div class="grid-2">{"".join(cards)}</div>'
 
 
 def render_frayer(buf: list[str]) -> str:
-    default_tones = ["blue", "green", "blue", "red"]
+    default_tones = ["blue", "green", "blue", "amber"]
     cards = []
-    idx = 0
-    for raw in buf:
-        s = re.sub(r"^[-*]\s+", "", raw.strip())
-        if not s:
-            continue
+    for idx, (raw_title, lines) in enumerate(_parse_block_cards(buf)):
         tone = default_tones[idx % 4]
-        mt = re.match(r"^\[(blue|green|amber|red)\]\s*(.*)$", s, re.I)
+        title = raw_title
+        mt = re.match(r"^\[(blue|green|amber|red)\]\s*(.*)$", title, re.I)
         if mt:
             tone = mt.group(1).lower()
-            s = mt.group(2).strip()
-        if "｜" in s:
-            title, desc = [p.strip() for p in s.split("｜", 1)]
-        elif "：" in s:
-            title, desc = [p.strip() for p in s.split("：", 1)]
-        else:
-            title, desc = f"要点 {idx + 1}", s
+            title = mt.group(2).strip()
+        if not title:
+            title = f"要点 {idx + 1}"
+        body_html = _render_cell_lines(lines)
         cards.append(
             f'<div class="frayer-cell tone-{tone}">'
             f'<div class="frayer-tag">{inline(title)}</div>'
-            f'<div class="frayer-body">{inline(desc)}</div>'
+            f'<div class="frayer-body">{body_html}</div>'
             "</div>"
         )
-        idx += 1
     return f'<div class="frayer">{"".join(cards)}</div>'
 
 
@@ -1157,13 +1190,16 @@ h3, h4 {{ font-size: 14.5px; font-weight: 700; color: #182026; margin: 14px 0 6p
 
 .grid-2 {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0 0 16px; }}
 .grid-card {{
-  border-top: 2.5px solid var(--c, var(--blue));
-  background: var(--c-soft, var(--surface));
-  border-radius: 6px;
-  padding: 11px 13px;
+  border: 1px solid var(--line-strong);
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 12px 14px;
 }}
-.grid-card h4 {{ margin: 0 0 5px; font-size: 14px; color: var(--c, var(--blue)); }}
-.grid-card p {{ margin: 0; font-size: 13.5px; line-height: 1.6; color: #2c3138; }}
+.grid-card h4 {{ margin: 0 0 6px; font-size: 14.5px; font-weight: 700; color: #111827; }}
+.grid-card p {{ margin: 0; font-size: 13.5px; line-height: 1.65; color: #374151; }}
+.cell-list {{ margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.65; color: #374151; }}
+.cell-list li {{ margin-bottom: 4px; }}
+.cell-list li:last-child {{ margin-bottom: 0; }}
 
 .frayer {{
   display: grid;

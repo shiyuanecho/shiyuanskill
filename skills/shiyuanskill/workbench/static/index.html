@@ -1213,11 +1213,20 @@ body[data-ui="dark"] .mkp-type-btn.on { background: #2b2f3a; color: #ffffff; }
 .mkp-title-in { border: none; background: transparent; outline: none; font-family: var(--font); text-align: center; font-size: 22px; font-weight: 700; color: #111827; width: 100%; padding: 4px 0; }
 .mkp-title-in:focus { background: #f8fafc; border-radius: 6px; }
 .mkp-meta { display: flex; justify-content: center; gap: 24px; font-size: 13px; color: #475569; margin-top: 10px; padding-bottom: 16px; border-bottom: 1.5px solid #141824; flex-wrap: wrap; }
-.mkp-q { padding: 18px 0 20px; border-bottom: 1px dashed #cbd5e1; }
+.mkp-sec-hd { margin-top: 22px; padding: 8px 12px; background: #f8fafc; border-left: 3.5px solid #141824; border-radius: 4px; font-size: 14.5px; font-weight: 700; color: #111827; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.mkp-sec-sub { font-size: 12.5px; font-weight: 500; color: #64748b; }
+.mkp-qtag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: #f1f5f9; color: #475569; margin-right: 6px; vertical-align: 1px; }
+.mkp-q { padding: 16px 0 18px; border-bottom: 1px dashed #cbd5e1; }
 .mkp-q:last-child { border-bottom: none; }
 .mkp-q-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .mkp-q-text { font-size: 14.5px; line-height: 1.85; color: #111827; white-space: pre-wrap; word-break: break-word; }
-.mkp-space { height: 62px; }
+.mkp-space { height: 52px; }
+.mkp-space.t-choice { height: 20px; }
+.mkp-space.t-fill { height: 34px; }
+.mkp-space.t-apply { height: 96px; }
+.mkp-type-filter { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.mkp-tf-chip { height: 26px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-2); font-size: 12px; cursor: pointer; font-family: var(--font); }
+.mkp-tf-chip.on { background: var(--pill-on-bg, #141824); border-color: var(--pill-on-bg, #141824); color: #ffffff; font-weight: 600; }
 .mkp-ans { margin-top: 10px; padding: 10px 14px; background: #f8fafc; border-left: 3px solid #2563eb; font-size: 13px; color: #334155; line-height: 1.7; }
 .mkp-src-note { margin-top: 4px; font-size: 11.5px; color: #94a3b8; }
 .mkp-empty { text-align: center; color: #64748b; padding: 70px 0; font-size: 14px; }
@@ -1233,10 +1242,14 @@ body[data-ui="dark"] .mkp-type-btn.on { background: #2b2f3a; color: #ffffff; }
 .mkp-print-sheet { background: #ffffff !important; color: #111827 !important; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; width: 100%; box-sizing: border-box; }
 .mkp-print-title { text-align: center; font-size: 20pt; font-weight: 700; color: #111827 !important; margin: 0 0 8pt; }
 .mkp-print-meta { display: flex; justify-content: center; gap: 18pt; font-size: 10pt; color: #334155 !important; padding-bottom: 10pt; border-bottom: 1.5pt solid #141824; flex-wrap: wrap; }
-.mkp-print-q { padding: 11pt 0 12pt; border-bottom: 1pt dashed #cbd5e1; break-inside: avoid; page-break-inside: avoid; }
+.mkp-print-sec { margin-top: 12pt; margin-bottom: 4pt; padding: 5pt 8pt; background: #f8fafc !important; border-left: 2.5pt solid #141824; font-size: 11.5pt; font-weight: 700; color: #111827 !important; break-after: avoid; page-break-after: avoid; }
+.mkp-print-q { padding: 10pt 0 11pt; border-bottom: 1pt dashed #cbd5e1; break-inside: avoid; page-break-inside: avoid; }
 .mkp-print-qtext { font-size: 11.5pt; line-height: 1.85; color: #111827 !important; white-space: pre-wrap; word-break: break-word; }
-.mkp-print-space { height: 48pt; }
-.mkp-print-space.with-ans { height: 12pt; }
+.mkp-print-space { height: 42pt; }
+.mkp-print-space.t-choice { height: 14pt; }
+.mkp-print-space.t-fill { height: 24pt; }
+.mkp-print-space.t-apply { height: 78pt; }
+.mkp-print-space.with-ans { height: 10pt !important; }
 .mkp-print-ans { margin-top: 6pt; padding: 6pt 9pt; background: #f8fafc !important; border-left: 2.5pt solid #2563eb; font-size: 9.5pt; line-height: 1.6; color: #334155 !important; break-inside: avoid; }
 .mkp-print-page { width: 210mm; height: 296.5mm; box-sizing: border-box; padding: 12mm 15mm 11mm; background: #ffffff !important; break-after: page; page-break-after: always; overflow: hidden; }
 .mkp-print-page:last-child { break-after: auto; page-break-after: auto; }
@@ -3457,17 +3470,17 @@ function mkpToday() {
 }
 
 const mkp = Object.assign({
-  mode: 'wrong', wrongIncludeQbank: true, selectedUnits: [],
+  mode: 'standard', wrongIncludeQbank: true, selectedUnits: [],
   items: [], showAns: false, count: 10, subjectFilter: '全部',
-  unitBookTitle: '', termVolume: '二年级上册',
-  customSearch: '', showPool: false,
-  title: '',
+  unitBookTitle: '', termVolume: '三年级上册',
+  customSearch: '', poolTypeFilter: 'all', showPool: false,
+  paperStyle: 'standard', title: '',
 }, (function () {
   try {
     const saved = JSON.parse(localStorage.getItem(MKP_STORE_KEY) || '{}') || {};
     if (saved.mode === 'weak') saved.mode = 'wrong';
     else if (saved.mode === 'stage' || saved.mode === 'unit' || saved.mode === 'term' || saved.mode === 'custom') saved.mode = 'review';
-    if (saved.mode !== 'wrong' && saved.mode !== 'review') saved.mode = 'wrong';
+    if (saved.mode !== 'wrong' && saved.mode !== 'review' && saved.mode !== 'standard') saved.mode = 'standard';
     if (!Array.isArray(saved.selectedUnits)) saved.selectedUnits = [];
     return saved;
   } catch (e) { return {}; }
@@ -3592,6 +3605,117 @@ function mkpRoundRobinByUnit(list) {
   return out;
 }
 
+function mkpIsScienceSubj(subj) {
+  return ['数学', '物理', '化学', '科学'].includes(String(subj || ''));
+}
+
+function mkpEffectiveType(x) {
+  if (!x) return 'fill';
+  if (x.paperType) return x.paperType;
+  if (x.qType) return x.qType;
+  const q = String(x.question || '');
+  if (/(?:^|\n)\s*A[\.、．]/.test(q)) return 'choice';
+  if (/_{2,}|（\s{2,}）|\(\s{2,}\)/.test(q)) return 'fill';
+  return 'apply';
+}
+
+function mkpTypeLabel(t, subj) {
+  if (t === 'choice') return '选择题';
+  if (t === 'fill') return '填空题';
+  return mkpIsScienceSubj(subj) ? '应用与解答题' : '简答题';
+}
+
+function mkpTypeBadge(t, subj) {
+  if (t === 'choice') return '选择';
+  if (t === 'fill') return '填空';
+  return mkpIsScienceSubj(subj) ? '应用' : '简答';
+}
+
+function mkpStandardBlueprint(subj) {
+  if (mkpIsScienceSubj(subj)) {
+    return [
+      { key: 'choice', num: '一', title: '选择题', count: 5, points: 4 },
+      { key: 'fill', num: '二', title: '填空题', count: 5, points: 4 },
+      { key: 'apply', num: '三', title: '应用与解答题', count: 4, points: 15 },
+    ];
+  }
+  return [
+    { key: 'choice', num: '一', title: '选择题', count: 5, points: 4 },
+    { key: 'fill', num: '二', title: '填空题', count: 5, points: 6 },
+    { key: 'apply', num: '三', title: '简答题', count: 5, points: 10 },
+  ];
+}
+
+function mkpConvertOpenItem(src, targetType, subj) {
+  const stem = String(src.rawStem || src.question || '').split('\n')[0].trim();
+  const ansTxt = String(src.correctOptionText || src.answer || '').trim();
+  let qText = stem;
+  if (targetType === 'fill' && !/_{2,}|（\s{2,}）|\(\s{2,}\)/.test(qText)) {
+    qText = qText + '  （　　　　　　）';
+  }
+  return Object.assign({}, src, {
+    id: src.id + '::' + targetType,
+    origId: src.id,
+    qType: targetType,
+    paperType: targetType,
+    qTypeLabel: mkpTypeBadge(targetType, subj),
+    question: qText,
+    answer: ansTxt,
+  });
+}
+
+function mkpPickMixed(pool, fallbackPool, needCounts, usedIds, usedQ, subj) {
+  const pickedByType = { choice: [], fill: [], apply: [] };
+  const take = (arr, limit, targetType, convIfNeeded) => {
+    const out = [];
+    for (let i = 0; i < arr.length && out.length < limit; i++) {
+      const x = arr[i];
+      const baseId = x.origId || x.id;
+      const nq = mkpNormQ(x.rawStem || x.question);
+      if (usedIds.has(baseId) || usedIds.has(x.id) || usedQ.has(nq)) continue;
+      let item = x;
+      if (convIfNeeded) {
+        item = mkpConvertOpenItem(x, targetType, subj);
+      } else {
+        item = Object.assign({}, x, { paperType: targetType });
+      }
+      usedIds.add(baseId);
+      usedIds.add(item.id);
+      usedQ.add(nq);
+      out.push(item);
+    }
+    return out;
+  };
+
+  // 先优先抽原生题型（先所选单元池，不够再补同年级同科池）
+  const nativeOf = (list, t) => mkpShuffle(list.filter((x) => mkpEffectiveType(x) === t));
+  ['fill', 'apply', 'choice'].forEach((t) => {
+    const need = needCounts[t] || 0;
+    if (!need) return;
+    let got = take(nativeOf(pool, t), need, t, false);
+    if (got.length < need && fallbackPool && fallbackPool.length) {
+      got = got.concat(take(nativeOf(fallbackPool, t), need - got.length, t, false));
+    }
+    pickedByType[t] = got;
+  });
+
+  // 语文/英语等开源库缺少原生填空或简答时，从未被选中的开放问答题干里按答案长度智能转出填空/简答题
+  ['fill', 'apply'].forEach((t) => {
+    const need = needCounts[t] || 0;
+    const have = pickedByType[t].length;
+    if (have >= need) return;
+    const openCands = mkpShuffle(pool.concat(fallbackPool || []).filter((x) => {
+      if (!x.canConvertOpen || !x.correctOptionText) return false;
+      const len = String(x.correctOptionText).trim().length;
+      return t === 'fill' ? (len <= 10) : (len >= 5);
+    }));
+    const extra = take(openCands, need - have, t, true);
+    pickedByType[t] = pickedByType[t].concat(extra);
+  });
+
+  return pickedByType;
+}
+
 function mkpModePool() {
   const bank = (mkpBank && mkpBank.items) || [];
   const info = mkpSyncHomeScope();
@@ -3617,28 +3741,87 @@ function mkpModePool() {
     return out;
   }
 
-  // 类型 2：正常复习（所选单元范围内的全部同步题与真题，按单元均衡轮转）
+  // 类型 2/3：复习试卷 & 标准卷（所选单元范围内的全部同步题与真题，按单元均衡轮转）
   const forAllUnits = !selUnits.length;
   const list = bank.filter((x) => mkpBaseInScope(x, sc, forAllUnits) && mkpItemMatchesSelectedUnits(x, selUnits));
   return mkpRoundRobinByUnit(list);
 }
 
-/* 组卷并加入试卷：避开试卷中已有的题（按 id 与题干文本双重去重），本地不够时如实提示 */
+/* 组卷并加入试卷：支持错题巩固、多题型均衡复习试卷、100分标准卷（分大题配分） */
 function mkpCompose() {
+  const info = mkpSyncHomeScope();
+  const sc = info.sc;
+  const subj = sc.subject || '数学';
+  const bank = (mkpBank && mkpBank.items) || [];
+  const pool = mkpModePool();
+  const fallbackPool = bank.filter((x) => mkpBaseInScope(x, sc, true));
+
+  // 模式 3：标准卷（生成一张完整的分大题 100 分标准检测卷）
+  if (mkp.mode === 'standard') {
+    const bp = mkpStandardBlueprint(subj);
+    const needCounts = {};
+    bp.forEach((s) => { needCounts[s.key] = s.count; });
+    const usedIds = new Set();
+    const usedQ = new Set();
+    const byType = mkpPickMixed(pool, fallbackPool, needCounts, usedIds, usedQ, subj);
+    const composed = [];
+    const missingNotes = [];
+    bp.forEach((sec) => {
+      const arr = byType[sec.key] || [];
+      arr.forEach((it) => {
+        composed.push(Object.assign({}, it, {
+          sectionKey: sec.key,
+          sectionNum: sec.num,
+          sectionTitle: sec.title,
+          score: sec.points,
+        }));
+      });
+      if (arr.length < sec.count) {
+        missingNotes.push(sec.title + '缺 ' + (sec.count - arr.length) + ' 题');
+      }
+    });
+    if (!composed.length) {
+      toast('当前范围内本地暂无可组标准卷的题目，可点「下载题库」或「让智能体补题」');
+      return;
+    }
+    mkp.items = composed;
+    mkp.paperStyle = 'standard';
+    mkp.title = '';
+    mkpSave();
+    mkpUpdateNavCount();
+    renderMakePaper();
+    const totalPts = composed.reduce((a, b) => a + (b.score || 0), 0);
+    toast('已生成标准卷：共 ' + composed.length + ' 题（满分 ' + totalPts + ' 分）' + (missingNotes.length ? '；' + missingNotes.join('、') : ''));
+    return;
+  }
+
   const inEl = document.querySelector('#mod-mkpaper [data-mkp-count]');
   const cnt = Math.max(1, Math.min(50, parseInt((inEl && inEl.value) || mkp.count, 10) || 10));
   mkp.count = cnt;
-  const pool = mkpModePool();
-  const usedIds = new Set(mkp.items.map((x) => x.id));
-  const usedQ = new Set(mkp.items.map((x) => mkpNormQ(x.question)));
+  const usedIds = new Set(mkp.items.map((x) => x.origId || x.id));
+  const usedQ = new Set(mkp.items.map((x) => mkpNormQ(x.rawStem || x.question)));
+  let picked = [];
 
-  const fresh = pool.filter((x) => !usedIds.has(x.id) && !usedQ.has(mkpNormQ(x.question)));
-  const picked = fresh.slice(0, cnt);
+  if (mkp.mode === 'review') {
+    // 复习试卷：自动按约 30% 选择 + 40% 填空 + 30% 应用/简答 均衡混抽，避免清一色选择题
+    const nChoice = Math.max(1, Math.round(cnt * 0.3));
+    const nApply = Math.max(1, Math.round(cnt * 0.3));
+    const nFill = Math.max(0, cnt - nChoice - nApply);
+    const byType = mkpPickMixed(pool, fallbackPool, { choice: nChoice, fill: nFill, apply: nApply }, usedIds, usedQ, subj);
+    picked = (byType.choice || []).concat(byType.fill || [], byType.apply || []);
+    if (picked.length < cnt) {
+      const extra = pool.filter((x) => !usedIds.has(x.origId || x.id) && !usedQ.has(mkpNormQ(x.rawStem || x.question))).slice(0, cnt - picked.length);
+      picked = picked.concat(extra);
+    }
+  } else {
+    const fresh = pool.filter((x) => !usedIds.has(x.origId || x.id) && !usedQ.has(mkpNormQ(x.rawStem || x.question)));
+    picked = fresh.slice(0, cnt);
+  }
 
   if (!picked.length) {
     if (!pool.length) {
       toast(mkp.mode === 'wrong'
-        ? '所选范围内暂无错题，可以换成「正常复习」、放宽单元范围，或点「让智能体补题」'
+        ? '所选范围内暂无错题，可以换成「复习试卷」或「标准卷」，或点「让智能体补题」'
         : '所选范围内本地暂无可用题目，可以点「下载题库」或「让智能体补题」');
     } else {
       toast('所选范围的本地题目已全部加入试卷（共 ' + mkp.items.length + ' 题），想加更多可点「下载题库」或「让智能体补题」');
@@ -3647,13 +3830,14 @@ function mkpCompose() {
     renderMakePaper();
     return;
   }
+  mkp.paperStyle = 'list';
   mkp.items = mkp.items.concat(picked);
   mkpSave();
   mkpUpdateNavCount();
   renderMakePaper();
   const moreNote = picked.length < cnt
     ? ('所选范围本地新题只有 ' + picked.length + ' 道，已全部加入（当前共 ' + mkp.items.length + ' 题）')
-    : ('已加入 ' + picked.length + ' 题，试卷现在共 ' + mkp.items.length + ' 题');
+    : ('已加入 ' + picked.length + ' 题（多题型均衡配比），试卷现在共 ' + mkp.items.length + ' 题');
   toast(moreNote);
 }
 
@@ -3675,7 +3859,7 @@ function mkpDefaultTitle() {
   if (mkp.title && mkp.title.trim()) return mkp.title.trim();
   const sc = homeScopeInfo();
   const subj = sc.subject || '数学';
-  const typeName = mkp.mode === 'wrong' ? '错题巩固卷' : '复习练习卷';
+  const typeName = mkp.mode === 'wrong' ? '错题巩固卷' : (mkp.mode === 'standard' ? '标准检测卷' : '复习试卷');
   const selU = mkp.selectedUnits || [];
   let scopePart = '全部单元';
   if (selU.length === 1) {
@@ -3708,27 +3892,90 @@ function mkpQbankDownloadPrompt() {
 }
 
 function mkpCandidateListHtml() {
+  const sc = homeScopeInfo();
+  const subj = sc.subject || '数学';
   let pool = mkpModePool();
+  const tf = mkp.poolTypeFilter || 'all';
+  if (tf !== 'all') {
+    pool = pool.filter((x) => mkpEffectiveType(x) === tf);
+  }
   const q = (mkp.customSearch || '').trim().toLowerCase();
   if (q) {
     pool = pool.filter((x) => [x.question, x.knowledgePoint, x.lessonName, x.unitName, x.sourceLabel].filter(Boolean).join(' ').toLowerCase().includes(q));
   }
-  const usedIds = new Set(mkp.items.map((x) => x.id));
+  const usedIds = new Set(mkp.items.map((x) => x.origId || x.id));
   if (!pool.length) {
-    return '<div style="padding:20px;text-align:center;color:var(--text-3);font-size:13px">所选范围内本地暂无可挑题目。可以点上方「下载题库」或「让智能体补题」。</div>';
+    return '<div style="padding:20px;text-align:center;color:var(--text-3);font-size:13px">当前筛选下本地暂无可挑题目。可以切换题型、放宽单元范围，或点上方「让智能体补题」。</div>';
   }
   return pool.slice(0, 60).map((x) => {
     const inPaper = usedIds.has(x.id);
     const cleanSrc = String(x.sourceLabel || '').replace(/\s*·\s*KN-\d+/g, '');
+    const tBadge = mkpTypeBadge(mkpEffectiveType(x), x.subject || subj);
     return '<div class="mkp-cand">' +
       '<div style="flex:1;min-width:0">' +
-        '<div style="line-height:1.65;white-space:pre-line">' + esc(x.question) + '</div>' +
+        '<div style="line-height:1.65;white-space:pre-line"><span class="mkp-qtag">' + esc(tBadge) + '</span>' + esc(x.question) + '</div>' +
         '<div class="mkp-cand-meta">' + esc(cleanSrc) + (x.knowledgePoint && !cleanSrc.includes(x.knowledgePoint) ? ' · ' + esc(x.knowledgePoint) : '') + '</div>' +
       '</div>' +
       (inPaper
         ? '<span class="mkp-in-paper-tag">已在卷中</span>'
         : '<button type="button" class="ghost-btn" style="height:28px;padding:0 11px;font-size:12px;flex-shrink:0" data-mkp-add-one="' + esc(x.id) + '">+ 加入试卷</button>') +
     '</div>';
+  }).join('');
+}
+
+function mkpRenderPaperItemsHtml(items, subj) {
+  if (!items || !items.length) {
+    return '<div class="mkp-empty">试卷目前还是空的。<br><span style="font-size:12.8px;color:#94a3b8">选好「错题巩固」「复习试卷」或「标准卷」和上面的单元范围，点生成即可排好一张 A4 试卷。</span></div>';
+  }
+  const hasSections = items.some((it) => it.sectionKey);
+  if (!hasSections) {
+    return items.map((it, i) => {
+      const et = mkpEffectiveType(it);
+      const tBadge = mkpTypeBadge(et, it.subject || subj);
+      return '<div class="mkp-q">' +
+        '<div class="mkp-q-head">' +
+          '<div class="mkp-q-text" style="white-space:pre-line"><b>' + (i + 1) + '. </b><span class="mkp-qtag">' + esc(tBadge) + '</span>' + esc(it.question) + '</div>' +
+          '<button class="ghost-btn" style="height:26px;padding:0 10px;font-size:12px" data-mkp-remove="' + i + '">移除</button>' +
+        '</div>' +
+        '<div class="mkp-space t-' + et + '"' + (mkp.showAns ? ' style="height:10px"' : '') + '></div>' +
+        (mkp.showAns ? '<div class="mkp-ans"><b>参考答案与解析：</b>' + esc(it.answer || '（原卡未写固定答案，建议让智能体核对后补入）') + (it.analysis ? ('<br><span style="color:#475569">' + esc(it.analysis) + '</span>') : '') + '</div>' : '') +
+        '<div class="mkp-src-note">' + esc(String(it.sourceLabel || '').replace(/\s*·\s*KN-\d+/g, '')) + '</div>' +
+      '</div>';
+    }).join('');
+  }
+  // 标准卷：按大题分节渲染（一、选择题 / 二、填空题 / 三、应用与解答题或简答题）
+  const cnNums = ['一', '二', '三', '四', '五'];
+  const secOrder = [];
+  const secMap = {};
+  items.forEach((it, idx) => {
+    const sk = it.sectionKey || mkpEffectiveType(it);
+    if (!secMap[sk]) {
+      secMap[sk] = { key: sk, title: it.sectionTitle || mkpTypeLabel(sk, subj), points: it.score || 0, rows: [] };
+      secOrder.push(secMap[sk]);
+    }
+    secMap[sk].rows.push({ it, origIdx: idx });
+  });
+  let qNo = 0;
+  return secOrder.map((sec, sIdx) => {
+    const secPts = sec.rows.reduce((a, r) => a + (r.it.score || 0), 0);
+    const subText = secPts
+      ? ('共 ' + sec.rows.length + ' 题' + (sec.points ? ('，每题 ' + sec.points + ' 分') : '') + '，共 ' + secPts + ' 分')
+      : ('共 ' + sec.rows.length + ' 题');
+    const hd = '<div class="mkp-sec-hd"><span>' + (cnNums[sIdx] || (sIdx + 1)) + '、' + esc(sec.title) + '</span><span class="mkp-sec-sub">' + esc(subText) + '</span></div>';
+    const body = sec.rows.map(({ it, origIdx }) => {
+      qNo += 1;
+      const et = mkpEffectiveType(it);
+      return '<div class="mkp-q">' +
+        '<div class="mkp-q-head">' +
+          '<div class="mkp-q-text" style="white-space:pre-line"><b>' + qNo + '. </b>' + esc(it.question) + (it.score ? (' <span style="font-size:12px;color:#64748b">（' + it.score + '分）</span>') : '') + '</div>' +
+          '<button class="ghost-btn" style="height:26px;padding:0 10px;font-size:12px" data-mkp-remove="' + origIdx + '">移除</button>' +
+        '</div>' +
+        '<div class="mkp-space t-' + et + '"' + (mkp.showAns ? ' style="height:10px"' : '') + '></div>' +
+        (mkp.showAns ? '<div class="mkp-ans"><b>参考答案与解析：</b>' + esc(it.answer || '（暂无固定答案）') + (it.analysis ? ('<br><span style="color:#475569">' + esc(it.analysis) + '</span>') : '') + '</div>' : '') +
+        '<div class="mkp-src-note">' + esc(String(it.sourceLabel || '').replace(/\s*·\s*KN-\d+/g, '')) + '</div>' +
+      '</div>';
+    }).join('');
+    return hd + body;
   }).join('');
 }
 
@@ -3743,12 +3990,18 @@ function renderMakePaper() {
   }
   const info = mkpSyncHomeScope();
   const sc = info.sc;
+  const subj = sc.subject || '数学';
   const unitNames = info.unitNames || [];
   const selUnits = mkp.selectedUnits || [];
   const poolCount = mkpModePool().length;
   const showPool = !!mkp.showPool;
   const titleVal = mkp.title || mkpDefaultTitle();
   const bankTotal = ((mkpBank.stats || {}).total) || 0;
+  const bp = mkpStandardBlueprint(subj);
+  const bpDesc = bp.map((s) => s.count + ' ' + mkpTypeBadge(s.key, subj)).join(' + ') + '（满分 100 分）';
+  const totalScore = (mkp.items || []).reduce((a, b) => a + (b.score || 0), 0);
+  const tf = mkp.poolTypeFilter || 'all';
+  const applyShort = mkpIsScienceSubj(subj) ? '应用题' : '简答题';
 
   const unitPillsHtml =
     '<button type="button" class="mkp-unit-chip' + (!selUnits.length ? ' on' : '') + '" data-mkp-unit="__ALL__">全部单元</button>' +
@@ -3764,7 +4017,7 @@ function renderMakePaper() {
         '<div class="step-top-row">' +
           '<div style="display:flex;align-items:center;gap:10px;min-width:0">' +
             '<span class="step-top-title">出卷打印</span>' +
-            '<span style="font-size:12.5px;color:var(--text-3)">' + esc(sc.label || '') + ' · 当前共 ' + mkp.items.length + ' 题</span>' +
+            '<span style="font-size:12.5px;color:var(--text-3)">' + esc(sc.label || '') + ' · 当前共 ' + mkp.items.length + ' 题' + (totalScore ? (' · 满分 ' + totalScore + ' 分') : '') + '</span>' +
           '</div>' +
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
             '<button class="ghost-btn" data-mkp-act="toggle-ans">' + (mkp.showAns ? '隐藏答案' : '显示答案') + '</button>' +
@@ -3780,16 +4033,20 @@ function renderMakePaper() {
                 '<div class="mkp-ctrl-left">' +
                   '<div class="mkp-type-tabs" role="tablist">' +
                     '<button type="button" role="tab" class="mkp-type-btn' + (mkp.mode === 'wrong' ? ' on' : '') + '" data-mkp-mode="wrong">错题巩固</button>' +
-                    '<button type="button" role="tab" class="mkp-type-btn' + (mkp.mode === 'review' ? ' on' : '') + '" data-mkp-mode="review">正常复习</button>' +
+                    '<button type="button" role="tab" class="mkp-type-btn' + (mkp.mode === 'review' ? ' on' : '') + '" data-mkp-mode="review">复习试卷</button>' +
+                    '<button type="button" role="tab" class="mkp-type-btn' + (mkp.mode === 'standard' ? ' on' : '') + '" data-mkp-mode="standard">标准卷</button>' +
                   '</div>' +
                   (mkp.mode === 'wrong'
                     ? '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-2);cursor:pointer"><input type="checkbox" data-mkp-wrong-qbank' + (mkp.wrongIncludeQbank ? ' checked' : '') + '> 附带同类题</label>'
                     : '') +
-                  '<span style="font-size:12.5px;color:var(--text-3)">可选 <b style="color:var(--text)">' + poolCount + '</b> 题</span>' +
+                  (mkp.mode === 'standard'
+                    ? '<span style="font-size:12.5px;color:var(--text-2)">' + esc(bpDesc) + '</span>'
+                    : '<span style="font-size:12.5px;color:var(--text-3)">可选 <b style="color:var(--text)">' + poolCount + '</b> 题</span>') +
                 '</div>' +
                 '<div class="mkp-ctrl-right">' +
-                  '<span>题量 <input type="number" class="mkp-num-in" data-mkp-count value="' + esc(mkp.count || 10) + '" min="1" max="50"> 题</span>' +
-                  '<button class="skill-btn" data-mkp-act="compose">生成试卷</button>' +
+                  (mkp.mode === 'standard'
+                    ? '<button class="skill-btn" data-mkp-act="compose">生成标准卷</button>'
+                    : '<span>题量 <input type="number" class="mkp-num-in" data-mkp-count value="' + esc(mkp.count || 10) + '" min="1" max="50"> 题</span><button class="skill-btn" data-mkp-act="compose">生成试卷</button>') +
                 '</div>' +
               '</div>' +
               '<div class="mkp-scope-row">' +
@@ -3816,7 +4073,15 @@ function renderMakePaper() {
               (showPool
                 ? '<div class="mkp-pool">' +
                     '<div class="mkp-pool-head">' +
-                      '<span style="font-size:13px;font-weight:650;color:var(--text)">手动挑题（当前范围共 ' + poolCount + ' 题）</span>' +
+                      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+                        '<span style="font-size:13px;font-weight:650;color:var(--text)">手动挑题（共 ' + poolCount + ' 题）</span>' +
+                        '<div class="mkp-type-filter">' +
+                          '<button type="button" class="mkp-tf-chip' + (tf === 'all' ? ' on' : '') + '" data-mkp-tf="all">全部</button>' +
+                          '<button type="button" class="mkp-tf-chip' + (tf === 'choice' ? ' on' : '') + '" data-mkp-tf="choice">选择题</button>' +
+                          '<button type="button" class="mkp-tf-chip' + (tf === 'fill' ? ' on' : '') + '" data-mkp-tf="fill">填空题</button>' +
+                          '<button type="button" class="mkp-tf-chip' + (tf === 'apply' ? ' on' : '') + '" data-mkp-tf="apply">' + esc(applyShort) + '</button>' +
+                        '</div>' +
+                      '</div>' +
                       '<input type="text" class="mkp-search" data-mkp-search placeholder="搜题目或知识点…" value="' + esc(mkp.customSearch || '') + '">' +
                     '</div>' +
                     '<div class="mkp-pool-list">' + mkpCandidateListHtml() + '</div>' +
@@ -3826,18 +4091,8 @@ function renderMakePaper() {
             '<div class="mkp-paper-wrap" id="mkpPaperWrap">' +
               '<div class="mkp-paper">' +
                 '<input class="mkp-title-in" data-mkp-title value="' + esc(titleVal) + '" aria-label="试卷标题">' +
-                '<div class="mkp-meta"><span>日期：' + mkpToday() + '</span><span>姓名：__________</span><span>题量：共 ' + mkp.items.length + ' 题</span><span>得分：______</span></div>' +
-                (mkp.items.length ? mkp.items.map((it, i) =>
-                  '<div class="mkp-q">' +
-                    '<div class="mkp-q-head">' +
-                      '<div class="mkp-q-text" style="white-space:pre-line"><b>' + (i + 1) + '. </b>' + esc(it.question) + '</div>' +
-                      '<button class="ghost-btn" style="height:26px;padding:0 10px;font-size:12px" data-mkp-remove="' + i + '">移除</button>' +
-                    '</div>' +
-                    '<div class="mkp-space"' + (mkp.showAns ? ' style="height:10px"' : '') + '></div>' +
-                    (mkp.showAns ? '<div class="mkp-ans"><b>参考答案与解析：</b>' + esc(it.answer || '（原卡未写固定答案，建议让智能体核对后补入）') + (it.analysis ? ('<br><span style="color:#475569">' + esc(it.analysis) + '</span>') : '') + '</div>' : '') +
-                    '<div class="mkp-src-note">' + esc(String(it.sourceLabel || '').replace(/\s*·\s*KN-\d+/g, '')) + '</div>' +
-                  '</div>'
-                ).join('') : '<div class="mkp-empty">试卷目前还是空的。<br><span style="font-size:12.8px;color:#94a3b8">选好「错题巩固」或「正常复习」和上面的单元范围，点「生成试卷」就会排好一张 A4 卷。</span></div>') +
+                '<div class="mkp-meta"><span>日期：' + mkpToday() + '</span><span>姓名：__________</span><span>题量：共 ' + mkp.items.length + ' 题</span>' + (totalScore ? ('<span>满分：' + totalScore + ' 分</span>') : '') + '<span>得分：______</span></div>' +
+                mkpRenderPaperItemsHtml(mkp.items, subj) +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -3867,35 +4122,83 @@ function fitMkpSelects() {
 function buildMkpaperPrintHtml() {
   const title = (mkp.title || mkpDefaultTitle()).trim();
   const items = mkp.items || [];
+  const sc = homeScopeInfo();
+  const subj = sc.subject || '数学';
+  const totalScore = items.reduce((a, b) => a + (b.score || 0), 0);
   const headerHtml = '<div class="mkp-print-title">' + esc(title) + '</div>' +
-    '<div class="mkp-print-meta"><span>日期：' + mkpToday() + '</span><span>姓名：__________</span><span>题量：共 ' + items.length + ' 题</span><span>得分：______</span></div>';
+    '<div class="mkp-print-meta"><span>日期：' + mkpToday() + '</span><span>姓名：__________</span><span>题量：共 ' + items.length + ' 题</span>' + (totalScore ? ('<span>满分：' + totalScore + ' 分</span>') : '') + '<span>得分：______</span></div>';
 
-  // 估算每道题占用高度（pt），按 A4 页面容量逐页装箱；配合 @page margin:0 彻底去掉浏览器页眉页脚（网址、日期、页码、标题）
   const countLines = (s, perLine) => String(s || '').split('\n').reduce((n, seg) => n + Math.max(1, Math.ceil(seg.length / perLine)), 0);
+  const spacePtOf = (et) => (mkp.showAns ? 12 : (et === 'choice' ? 16 : (et === 'fill' ? 26 : 80)));
   const estQHeight = (it) => {
-    let h = 24 + countLines((it.question || ''), 36) * 22 + (mkp.showAns ? 14 : 52);
+    const et = mkpEffectiveType(it);
+    let h = 22 + countLines((it.question || ''), 36) * 21 + spacePtOf(et);
     if (mkp.showAns) {
       const ans = (it.answer || '') + (it.analysis ? ('；' + it.analysis) : '');
-      h += 20 + countLines(ans, 40) * 16;
+      h += 18 + countLines(ans, 40) * 15;
     }
     return h;
   };
 
-  // 第一页预留标题与信息行高度（约 68pt），可用容量保守取 690pt；续页可用容量 745pt
+  // 构建带可选大题标题的打印流
+  const hasSections = items.some((it) => it.sectionKey);
+  const cnNums = ['一', '二', '三', '四', '五'];
+  const blocks = [];
+  if (hasSections) {
+    const secOrder = [];
+    const secMap = {};
+    items.forEach((it) => {
+      const sk = it.sectionKey || mkpEffectiveType(it);
+      if (!secMap[sk]) {
+        secMap[sk] = { key: sk, title: it.sectionTitle || mkpTypeLabel(sk, subj), points: it.score || 0, rows: [] };
+        secOrder.push(secMap[sk]);
+      }
+      secMap[sk].rows.push(it);
+    });
+    let qNo = 0;
+    secOrder.forEach((sec, sIdx) => {
+      const secPts = sec.rows.reduce((a, r) => a + (r.score || 0), 0);
+      const subText = secPts ? ('（共 ' + sec.rows.length + ' 题' + (sec.points ? ('，每题 ' + sec.points + ' 分') : '') + '，共 ' + secPts + ' 分）') : ('（共 ' + sec.rows.length + ' 题）');
+      blocks.push({ isSec: true, h: 32, html: '<div class="mkp-print-sec">' + (cnNums[sIdx] || (sIdx + 1)) + '、' + esc(sec.title) + ' <span style="font-weight:400;font-size:9.5pt;color:#475569">' + esc(subText) + '</span></div>' });
+      sec.rows.forEach((it) => {
+        qNo += 1;
+        const et = mkpEffectiveType(it);
+        blocks.push({
+          isSec: false,
+          h: estQHeight(it),
+          html: '<div class="mkp-print-q">' +
+            '<div class="mkp-print-qtext" style="white-space:pre-line"><b>' + qNo + '. </b>' + esc(it.question) + (it.score ? (' （' + it.score + '分）') : '') + '</div>' +
+            '<div class="mkp-print-space t-' + et + (mkp.showAns ? ' with-ans' : '') + '"></div>' +
+            (mkp.showAns ? '<div class="mkp-print-ans"><b>参考答案与解析：</b>' + esc(it.answer || '（暂无固定答案）') + (it.analysis ? ('；' + esc(it.analysis)) : '') + '</div>' : '') +
+          '</div>',
+        });
+      });
+    });
+  } else {
+    items.forEach((it, i) => {
+      const et = mkpEffectiveType(it);
+      blocks.push({
+        isSec: false,
+        h: estQHeight(it),
+        html: '<div class="mkp-print-q">' +
+          '<div class="mkp-print-qtext" style="white-space:pre-line"><b>' + (i + 1) + '. </b>' + esc(it.question) + '</div>' +
+          '<div class="mkp-print-space t-' + et + (mkp.showAns ? ' with-ans' : '') + '"></div>' +
+          (mkp.showAns ? '<div class="mkp-print-ans"><b>参考答案与解析：</b>' + esc(it.answer || '（原卡未写固定答案）') + (it.analysis ? ('；' + esc(it.analysis)) : '') + '</div>' : '') +
+        '</div>',
+      });
+    });
+  }
+
   const pages = [];
   let cur = { first: true, used: 0, budget: 690, html: '' };
-  items.forEach((it, i) => {
-    const h = estQHeight(it);
-    if (cur.used > 0 && cur.used + h > cur.budget) {
+  blocks.forEach((blk, idx) => {
+    const nextH = (blk.isSec && blocks[idx + 1]) ? blocks[idx + 1].h : 0;
+    if (cur.used > 0 && cur.used + blk.h + (blk.isSec ? nextH : 0) > cur.budget) {
       pages.push(cur);
       cur = { first: false, used: 0, budget: 745, html: '' };
     }
-    cur.html += '<div class="mkp-print-q">' +
-      '<div class="mkp-print-qtext" style="white-space:pre-line"><b>' + (i + 1) + '. </b>' + esc(it.question) + '</div>' +
-      '<div class="mkp-print-space' + (mkp.showAns ? ' with-ans' : '') + '"></div>' +
-      (mkp.showAns ? '<div class="mkp-print-ans"><b>参考答案与解析：</b>' + esc(it.answer || '（原卡未写固定答案）') + (it.analysis ? ('；' + esc(it.analysis)) : '') + '</div>' : '') +
-    '</div>';
-    cur.used += h;
+    cur.html += blk.html;
+    cur.used += blk.h;
   });
   if (cur.html || !pages.length) pages.push(cur);
 
@@ -3933,8 +4236,11 @@ function mkpAiPrompt() {
   if (mkp.mode === 'wrong') {
     const wps = mkpScopedWeakPoints(sc);
     scopeDesc = '错题巩固补题。课本范围「' + (sc.bookTitle || sc.label) + '」，' + unitDesc + '。当前薄弱考点：' + (wps.join('、') || '（暂无已标记薄弱点，请结合所选单元重难点出题）');
+  } else if (mkp.mode === 'standard') {
+    const bp = mkpStandardBlueprint(sc.subject || '数学');
+    scopeDesc = '标准检测卷补题（满分 100 分）。课本范围「' + (sc.bookTitle || sc.label) + '」，' + unitDesc + '。请严格按以下三大题结构出题：' + bp.map((s) => s.num + '、' + s.title + '（' + s.count + '题，每题' + s.points + '分）').join('；');
   } else {
-    scopeDesc = '正常复习补题。课本范围「' + (sc.bookTitle || sc.label) + '」，' + unitDesc;
+    scopeDesc = '复习试卷补题（请均衡覆盖选择题、填空题与应用/简答题，不要全出选择题）。课本范围「' + (sc.bookTitle || sc.label) + '」，' + unitDesc;
   }
   const avoid = (mkp.items || []).slice(0, 20).map((it, i) => (i + 1) + '. ' + it.question).join('\n');
   const prompt = '$shiyuanskill 我在「制作试卷」里本地题不够，请帮我出一组可以直接放进试卷的原创练习小题（存进 学习区/产出/练习记录/，文件名用 日期-学科-试卷补题-简短主题.md 并调 scripts/render.py 渲染 html），一共出 ' + cnt + ' 道小题，题量精简、每题一行到三行、不要长篇阅读材料。\n\n' +
@@ -3964,12 +4270,19 @@ if (!window._mkpEventsBound) {
     const modeBtn = t.closest('[data-mkp-mode]');
     if (modeBtn && root.contains(modeBtn)) {
       const m = modeBtn.dataset.mkpMode;
-      if (m === 'wrong' || m === 'review') {
+      if (m === 'wrong' || m === 'review' || m === 'standard') {
         mkp.mode = m;
         mkp.title = '';
         mkpSave();
         renderMakePaper();
       }
+      return;
+    }
+    const tfBtn = t.closest('[data-mkp-tf]');
+    if (tfBtn && root.contains(tfBtn)) {
+      mkp.poolTypeFilter = tfBtn.dataset.mkpTf || 'all';
+      mkpSave();
+      renderMakePaper();
       return;
     }
     const unitBtn = t.closest('[data-mkp-unit]');
@@ -4430,7 +4743,9 @@ function knRenderTreeCanvas(view) {
   }
 
   const foldEffective = knet.foldUnseen && knet.filter === 'all' && !knet.q.trim();
-  const rowH = 48;
+  const rowH = 44;
+  const uh = 42;
+  const unitGap = 12;
   const topPad = 36;
   const W = 780;
   const X_ROOT = 12, W_ROOT = 136;
@@ -4452,25 +4767,25 @@ function knRenderTreeCanvas(view) {
         g.items.forEach((it) => leaves.push({ kind: 'lesson', item: it }));
       }
     }
+    const startY = cursorY;
+    const gy = startY + uh / 2;
     const leafNodes = [];
-    leaves.forEach((lf) => {
-      lf.cy = cursorY + rowH / 2;
+    leaves.forEach((lf, idx) => {
+      lf.cy = gy + idx * rowH;
       leafNodes.push(lf);
-      cursorY += rowH;
     });
-    let gy;
     if (isCollapsed || !leafNodes.length) {
-      gy = cursorY + rowH / 2;
-      cursorY += rowH;
+      cursorY = startY + uh + unitGap;
     } else {
-      gy = (leafNodes[0].cy + leafNodes[leafNodes.length - 1].cy) / 2;
+      const lastBottom = Math.max(startY + uh, leafNodes[leafNodes.length - 1].cy + 20);
+      cursorY = lastBottom + unitGap;
     }
     groupLayouts.push({ g, gy, collapsed: isCollapsed, leaves: leafNodes });
   });
 
   const firstGy = groupLayouts[0].gy, lastGy = groupLayouts[groupLayouts.length - 1].gy;
-  const rootY = (firstGy + lastGy) / 2;
-  const H = Math.max(cursorY + 24, rootY + 90, 440);
+  const rootY = Math.min((firstGy + lastGy) / 2, topPad + 140);
+  const H = Math.max(cursorY + 20, rootY + 70, 360);
 
   let edges = '', nodes = '';
   nodes += '<text x="' + X_ROOT + '" y="20" font-size="11.5" font-weight="600" fill="#8592a6">当前课本</text>';
@@ -4492,19 +4807,17 @@ function knRenderTreeCanvas(view) {
       });
     }
 
-    const uh = 52;
     const uy = gl.gy - uh / 2;
     nodes += '<g class="kn-g" data-kn-unit="' + esc(g.key) + '">';
     nodes += '<rect class="kn-node-bg" x="' + X_UNIT + '" y="' + uy + '" width="' + W_UNIT + '" height="' + uh + '" rx="9" fill="#ffffff" stroke="' + (gl.collapsed ? '#94a3b8' : '#cbd5e1') + '" stroke-width="1.2"/>';
-    nodes += '<text x="' + (X_UNIT + W_UNIT - 16) + '" y="' + (gl.gy + 1).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#64748b">' + (gl.collapsed ? '▸' : '▾') + '</text>';
+    nodes += '<text x="' + (X_UNIT + W_UNIT - 16) + '" y="' + (gl.gy + 4).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#64748b">' + (gl.collapsed ? '▸' : '▾') + '</text>';
     const up = knSplitUnit(g.label);
     if (up.top) {
-      nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 18).toFixed(1) + '" font-size="11" font-weight="600" fill="#64748b">' + esc(up.top) + '</text>';
-      nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 35).toFixed(1) + '" font-size="12.5" font-weight="650" fill="#1e293b">' + esc(knFit(up.main, W_UNIT - 38, 12.5)) + '</text>';
+      nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 16).toFixed(1) + '" font-size="11" font-weight="600" fill="#64748b">' + esc(up.top) + '</text>';
+      nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 33).toFixed(1) + '" font-size="12.5" font-weight="650" fill="#1e293b">' + esc(knFit(up.main, W_UNIT - 38, 12.5)) + '</text>';
     } else {
-      nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 26).toFixed(1) + '" font-size="12.5" font-weight="650" fill="#1e293b">' + esc(knFit(up.main, W_UNIT - 38, 12.5)) + '</text>';
+      nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (gl.gy + 4.5).toFixed(1) + '" font-size="12.5" font-weight="650" fill="#1e293b">' + esc(knFit(up.main, W_UNIT - 38, 12.5)) + '</text>';
     }
-    nodes += knSvgBar(X_UNIT + 12, uy + uh - 8, W_UNIT - 24, 4, g.counts, g.items.length);
     if (gl.collapsed) {
       nodes += '<text x="' + (X_LESSON + 6) + '" y="' + (gl.gy + 4).toFixed(1) + '" font-size="12" fill="#94a3b8">已收起 ' + g.items.length + ' 个知识点</text>';
     }
@@ -4542,17 +4855,15 @@ function knRenderTreeCanvas(view) {
     });
   });
 
-  const rh = 84, ry = rootY - rh / 2;
+  const rh = 72, ry = rootY - rh / 2;
   const parts = String(view.bookLabel || '').split(/\s+/);
   const rootTitle = parts.length > 1 ? parts.slice(1).join(' ') : (view.bookLabel || '');
   const scopeN = (view.scopeItems || []).length;
-  const vc = knCountByState(view.scopeItems || []);
   let rootNodes = '<g>';
   rootNodes += '<rect x="' + X_ROOT + '" y="' + ry + '" width="' + W_ROOT + '" height="' + rh + '" rx="11" fill="#1e3a8a"/>';
-  rootNodes += '<text x="' + (X_ROOT + 12) + '" y="' + (ry + 20).toFixed(1) + '" font-size="10.5" fill="#bfdbfe">' + esc(view.bookSubject || '当前课本') + '</text>';
-  rootNodes += '<text x="' + (X_ROOT + 12) + '" y="' + (ry + 40).toFixed(1) + '" font-size="13.5" font-weight="700" fill="#ffffff">' + esc(knFit(rootTitle, W_ROOT - 22, 13.5)) + '</text>';
-  rootNodes += '<text x="' + (X_ROOT + 12) + '" y="' + (ry + 58).toFixed(1) + '" font-size="11" fill="#dbeafe">共 ' + scopeN + ' 个知识点</text>';
-  rootNodes += knSvgBar(X_ROOT + 12, ry + rh - 14, W_ROOT - 24, 5, vc, scopeN);
+  rootNodes += '<text x="' + (X_ROOT + 12) + '" y="' + (ry + 21).toFixed(1) + '" font-size="10.5" fill="#bfdbfe">' + esc(view.bookSubject || '当前课本') + '</text>';
+  rootNodes += '<text x="' + (X_ROOT + 12) + '" y="' + (ry + 41).toFixed(1) + '" font-size="13.5" font-weight="700" fill="#ffffff">' + esc(knFit(rootTitle, W_ROOT - 22, 13.5)) + '</text>';
+  rootNodes += '<text x="' + (X_ROOT + 12) + '" y="' + (ry + 59).toFixed(1) + '" font-size="11" fill="#dbeafe">共 ' + scopeN + ' 个知识点</text>';
   rootNodes += '</g>';
 
   const nonExtraKeys = treeGroups.map((g) => g.key);
@@ -4731,9 +5042,12 @@ function knetEnsureBound() {
         const v = knComputeView();
         v.groups.forEach((g) => { knet.collapsed[g.key] = true; });
         knet.collapsed['KN_EXTRA'] = true;
+        knet.unfoldUnits = {};
         knRenderAll();
       } else if (a === 'expand-all') {
         knet.collapsed = {};
+        knet.foldUnseen = false;
+        knet.unfoldUnits = {};
         knRenderAll();
       }
       return;
@@ -4751,14 +5065,23 @@ function knetEnsureBound() {
     }
     const unf = t.closest('[data-kn-unfold]');
     if (unf) {
-      knet.unfoldUnits[unf.dataset.knUnfold] = true;
+      const uk = unf.dataset.knUnfold;
+      knet.collapsed[uk] = false;
+      knet.unfoldUnits[uk] = true;
       knRenderAll();
       return;
     }
     const unode = t.closest('[data-kn-unit]');
     if (unode) {
       const k = unode.dataset.knUnit;
-      knet.collapsed[k] = !knet.collapsed[k];
+      const foldedNow = !!knet.collapsed[k] || (!!knet.foldUnseen && knet.filter === 'all' && !knet.q.trim() && !knet.unfoldUnits[k]);
+      if (foldedNow) {
+        knet.collapsed[k] = false;
+        knet.unfoldUnits[k] = true;
+      } else {
+        knet.collapsed[k] = true;
+        delete knet.unfoldUnits[k];
+      }
       knRenderAll();
     }
   });
@@ -5282,20 +5605,37 @@ function libExtractSubjectFromText(txt) {
   }
   return '';
 }
+function libIsGradeDirName(name) {
+  const s = String(name || '').trim();
+  if (!s) return false;
+  return /^([一二三四五六七八九\d]+年级|小[一二三四五六]|初[一二三]|高[一二三]|小学|初中|高中|必修|选择性必修|未归类|未分年级)/.test(s)
+    || /(上册|下册|全一册)$/.test(s);
+}
 async function libScanOriginalSubjectDirs() {
   const found = new Set();
   const roots = ['原件/课本', '原件/试卷', '原件/错题'];
-  await Promise.all(roots.map(async (root) => {
+  const collectSubDir = async (dirPath, depth) => {
     let d;
-    try { d = await api('/api/fs?op=tree&path=' + encodeURIComponent(root)); } catch (e) { return; }
+    try { d = await api('/api/fs?op=tree&path=' + encodeURIComponent(dirPath)); } catch (e) { return; }
+    const subTasks = [];
     (d.children || []).forEach((n) => {
       if (!n.dir) return;
       const name = String(n.name || '').trim();
       if (!name || name.startsWith('.') || LIB_CONTAINER_DIRS.has(name)) return;
       const matched = libExtractSubjectFromText(name);
-      found.add(matched || name);
+      if (matched) {
+        found.add(matched);
+        return;
+      }
+      if (libIsGradeDirName(name)) {
+        if (depth < 1) subTasks.push(collectSubDir(dirPath + '/' + name, depth + 1));
+        return;
+      }
+      found.add(name);
     });
-  }));
+    if (subTasks.length) await Promise.all(subTasks);
+  };
+  await Promise.all(roots.map((root) => collectSubDir(root, 0)));
   return Array.from(found);
 }
 
@@ -5654,7 +5994,9 @@ function buildHomeKmapHtml() {
     '</div>';
   } else {
     const foldEffective = knet.foldUnseen && knet.filter === 'all';
-    const rowH = 46;
+    const rowH = 44;
+    const uh = 42;
+    const unitGap = 12;
     const topPad = 34;
     const W = 980;
     const X_ROOT = 12, W_ROOT = 154;
@@ -5676,25 +6018,25 @@ function buildHomeKmapHtml() {
           g.items.forEach((it) => leaves.push({ kind: 'lesson', item: it }));
         }
       }
+      const startY = cursorY;
+      const gy = startY + uh / 2;
       const leafNodes = [];
-      leaves.forEach((lf) => {
-        lf.cy = cursorY + rowH / 2;
+      leaves.forEach((lf, idx) => {
+        lf.cy = gy + idx * rowH;
         leafNodes.push(lf);
-        cursorY += rowH;
       });
-      let gy;
       if (isCollapsed || !leafNodes.length) {
-        gy = cursorY + rowH / 2;
-        cursorY += rowH;
+        cursorY = startY + uh + unitGap;
       } else {
-        gy = (leafNodes[0].cy + leafNodes[leafNodes.length - 1].cy) / 2;
+        const lastBottom = Math.max(startY + uh, leafNodes[leafNodes.length - 1].cy + 20);
+        cursorY = lastBottom + unitGap;
       }
       groupLayouts.push({ g, gy, collapsed: isCollapsed, leaves: leafNodes });
     });
 
     const firstGy = groupLayouts[0].gy, lastGy = groupLayouts[groupLayouts.length - 1].gy;
-    const rootY = Math.min((firstGy + lastGy) / 2, topPad + 165);
-    const H = Math.max(cursorY + 18, rootY + 76, 300);
+    const rootY = Math.min((firstGy + lastGy) / 2, topPad + 140);
+    const H = Math.max(cursorY + 18, rootY + 66, 300);
 
     const colHead = isDark ? '#9CA3AF' : '#8592a6';
     const colLine = isDark ? '#333A4A' : '#cbd5e1';
@@ -5724,19 +6066,17 @@ function buildHomeKmapHtml() {
         });
       }
 
-      const uh = 50;
       const uy = gl.gy - uh / 2;
       nodes += '<g class="kn-g" data-hm-kn-unit="' + esc(g.key) + '">';
       nodes += '<rect class="kn-node-bg" x="' + X_UNIT + '" y="' + uy + '" width="' + W_UNIT + '" height="' + uh + '" rx="9" fill="' + colCard + '" stroke="' + colCardBd + '" stroke-width="1.2"/>';
-      nodes += '<text x="' + (X_UNIT + W_UNIT - 15) + '" y="' + (gl.gy + 2).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="' + colSub + '">' + (gl.collapsed ? '▸' : '▾') + '</text>';
+      nodes += '<text x="' + (X_UNIT + W_UNIT - 15) + '" y="' + (gl.gy + 4).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="' + colSub + '">' + (gl.collapsed ? '▸' : '▾') + '</text>';
       const up = knSplitUnit(g.label);
       if (up.top) {
-        nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 17).toFixed(1) + '" font-size="11" font-weight="600" fill="' + colSub + '">' + esc(up.top) + '</text>';
-        nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 34).toFixed(1) + '" font-size="12.5" font-weight="650" fill="' + colText + '">' + esc(knFit(up.main, W_UNIT - 36, 12.5)) + '</text>';
+        nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 16).toFixed(1) + '" font-size="11" font-weight="600" fill="' + colSub + '">' + esc(up.top) + '</text>';
+        nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 33).toFixed(1) + '" font-size="12.5" font-weight="650" fill="' + colText + '">' + esc(knFit(up.main, W_UNIT - 36, 12.5)) + '</text>';
       } else {
-        nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (uy + 26).toFixed(1) + '" font-size="12.5" font-weight="650" fill="' + colText + '">' + esc(knFit(up.main, W_UNIT - 36, 12.5)) + '</text>';
+        nodes += '<text x="' + (X_UNIT + 12) + '" y="' + (gl.gy + 4.5).toFixed(1) + '" font-size="12.5" font-weight="650" fill="' + colText + '">' + esc(knFit(up.main, W_UNIT - 36, 12.5)) + '</text>';
       }
-      nodes += knSvgBar(X_UNIT + 12, uy + uh - 8, W_UNIT - 24, 4, g.counts, g.items.length);
       if (gl.collapsed) {
         nodes += '<text x="' + (X_LESSON + 6) + '" y="' + (gl.gy + 4).toFixed(1) + '" font-size="12" fill="' + colSub + '">已收起 ' + g.items.length + ' 课（点击单元展开）</text>';
       }
@@ -5776,15 +6116,14 @@ function buildHomeKmapHtml() {
       });
     });
 
-    const rh = 82, ry = rootY - rh / 2;
+    const rh = 72, ry = rootY - rh / 2;
     const parts = String(view.bookLabel || '').split(/\s+/);
     const rootTitle = parts.length > 1 ? parts.slice(1).join(' ') : (view.bookLabel || '');
     let rootNodes = '<g>';
     rootNodes += '<rect x="' + X_ROOT + '" y="' + ry + '" width="' + W_ROOT + '" height="' + rh + '" rx="11" fill="#06243E"/>';
-    rootNodes += '<text x="' + (X_ROOT + 13) + '" y="' + (ry + 20).toFixed(1) + '" font-size="11" fill="#93c5fd">' + esc(view.bookSubject || '当前课本') + '</text>';
-    rootNodes += '<text x="' + (X_ROOT + 13) + '" y="' + (ry + 40).toFixed(1) + '" font-size="13.5" font-weight="700" fill="#ffffff">' + esc(knFit(rootTitle, W_ROOT - 24, 13.5)) + '</text>';
-    rootNodes += '<text x="' + (X_ROOT + 13) + '" y="' + (ry + 57).toFixed(1) + '" font-size="11" fill="#dbeafe">共 ' + total + ' 课</text>';
-    rootNodes += knSvgBar(X_ROOT + 13, ry + rh - 13, W_ROOT - 26, 4.5, c, total);
+    rootNodes += '<text x="' + (X_ROOT + 13) + '" y="' + (ry + 21).toFixed(1) + '" font-size="11" fill="#93c5fd">' + esc(view.bookSubject || '当前课本') + '</text>';
+    rootNodes += '<text x="' + (X_ROOT + 13) + '" y="' + (ry + 41).toFixed(1) + '" font-size="13.5" font-weight="700" fill="#ffffff">' + esc(knFit(rootTitle, W_ROOT - 24, 13.5)) + '</text>';
+    rootNodes += '<text x="' + (X_ROOT + 13) + '" y="' + (ry + 59).toFixed(1) + '" font-size="11" fill="#dbeafe">共 ' + total + ' 课</text>';
     rootNodes += '</g>';
 
     bodySvgHtml = '<div class="hm-kmap-canvas"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMinYMin meet" role="img" aria-label="本册知识地图"><rect x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent"/>' + edges + nodes + rootNodes + '</svg></div>';
@@ -5831,9 +6170,9 @@ function renderHome() {
   const hello = hr < 11 ? '上午好' : (hr < 14 ? '中午好' : (hr < 18 ? '下午好' : '晚上好'));
   const basic = (d.student && d.student.basic) || {};
   const rawName = (basic['称呼'] || basic['姓名'] || '').trim();
-  const stuName = (rawName && !rawName.includes('待确认')) ? rawName : '拾元';
+  const hasRealName = !!(rawName && !rawName.includes('待确认') && rawName !== '学习者');
   const greetEl = $('#hmGreeting');
-  if (greetEl) greetEl.textContent = hello + '，' + stuName;
+  if (greetEl) greetEl.textContent = hasRealName ? (hello + '，' + rawName) : hello;
 
   const cur = sel.cur;
   const curVol = (cur && cur.volume) || s.volPref || '上册';
@@ -9080,109 +9419,87 @@ function openUsageGuide() {
 
   const sc = homeScopeInfo();
   const s = state.shelf || {};
-  const gLabel = LIB_GRADES[(s.grade || 2) - 1] || '';
+  const gLabel = LIB_GRADES[(s.grade || 3) - 1] || '三年级';
   const curVol = sc.volume || s.volPref || '上册';
   const curSubj = sc.subject || s.subject || '数学';
   const scopeText = gLabel + curVol + ' · ' + curSubj;
+  const setupTpl = '帮我建好学习区并建档：叫我【填你的名字或昵称】，我现在读【填年级册次，如：' + gLabel + curVol + '】，主要学【填学科，如：语文、数学、英语】，所在省市或课本版本是【填地区或版本，如：北京 / 人教版】。请按这些信息建好文件夹、放好对应的电子课本和练习题库，建好后提醒我核对一下课本版本。';
+  const renameTpl = '请帮我把学习区档案里的称呼改成「【填你的名字或昵称】」，以后都这样叫我。';
 
   const sections = [
     {
+      id: 'g-setup',
+      nav: '1. 第一次上手',
+      kicker: 'FIRST TIME · 只需做这一次',
+      title: '刚拿到手怎么开始？把下面 4 件事告诉智能体就行',
+      goMod: 'home',
+      goLabel: '回到首页',
+      bodyHtml:
+        '<div class="guide-desc">第一次用不用急着刷题，先把<b>个人档案</b>和<b>学习区</b>建好就行。只需要确认下面 4 项最基础的信息：</div>' +
+        '<div class="guide-flow-grid">' +
+          '<div class="guide-flow-item"><b>① 名字或昵称</b>告诉智能体怎么称呼你（比如「小明」），以后首页就会亲切地打招呼「上午好，小明」，不再显示「学习者」。</div>' +
+          '<div class="guide-flow-item"><b>② 年级和册次</b>说清楚现在读几年级、上册还是下册（如三年级上册、初二上册、高一），避免出题超纲。</div>' +
+          '<div class="guide-flow-item"><b>③ 学科与课本版本</b>说明主要学哪几科、在哪个省市（或直接看课本封面出版社，如人教版、北师大版、苏教版），用来自动备齐课本和题库。</div>' +
+        '</div>' +
+        '<div class="guide-prompt">' +
+          '<div class="guide-prompt-bar"><span>首次建档填空模板（复制发给智能体，改掉【】里的内容即可）</span><button class="hb-btn-solid" style="height:26px;font-size:12px" data-copy-skill="' + esc(setupTpl) + '">复制提示词</button></div>' +
+          '<pre>' + esc(setupTpl) + '</pre>' +
+        '</div>' +
+        '<div class="guide-prompt">' +
+          '<div class="guide-prompt-bar"><span>已经建好学习区、只想把「学习者」改成自己的名字？</span><button class="hb-btn-soft" style="height:26px;font-size:12px" data-copy-skill="' + esc(renameTpl) + '">复制提示词</button></div>' +
+          '<pre>' + esc(renameTpl) + '</pre>' +
+        '</div>' +
+        '<div class="guide-verify">建好后点首页顶部确认年级和学科，核对「课本学习 → 课本原件」里的教材封面是不是学校用的版本；有纸质书或学校自用 PDF 也可以直接上传替换。</div>',
+    },
+    {
       id: 'g-overview',
-      nav: '0. 使用逻辑',
-      kicker: 'OVERVIEW · 使用逻辑',
-      title: '工作台（8888）与 AI 对话框是怎么配合的？',
+      nav: '2. 这个工具干什么用',
+      kicker: 'OVERVIEW · 整体说明',
+      title: '工作台和智能体分别干什么？平时怎么配合？',
       goMod: '',
       goLabel: '',
       bodyHtml:
-        '<div class="guide-desc">这套学习助理分两半：<b>左边你的智能体对话框负责一问一答讲题、核对作业、拆试卷并写入本地档案</b>；<b>这个 8888 工作台是你的个人书桌</b>，负责存原件、看全局薄弱点、原地查看学习产出，以及排纯白 A4 卷打印手写。</div>' +
+        '<div class="guide-desc">这套学习助理分成两半，各干各的事，不用记任何复杂操作：<br>• <b>智能体对话框</b>：负责一问一答陪你学——讲新课、核对作业、引导订正错题、拆解试卷，并自动记进本地档案。<br>• <b>这个工作台（你的书桌）</b>：负责把所有资料和记录清楚摆出来——看每节课掌握情况、翻电子课本、看报告、查错题本、打印 A4 试卷。</div>' +
         '<div class="guide-flow-grid">' +
-          '<div class="guide-flow-item"><b>1. 喂材料与锁范围</b>在左侧栏底部选好当前年级和科目，把课本 PDF、考过的试卷或错题照片传进工作台，防止 AI 超纲或认错题号。</div>' +
-          '<div class="guide-flow-item"><b>2. 去对应环节复制提示词发 AI</b>平时不用在首页背命令，点进「试卷原件」「预习/学习/练习」「错题本」对应页面，再按需一键复制带上下文的提示词粘贴给 AI。</div>' +
-          '<div class="guide-flow-item"><b>3. 沉淀档案与 A4 动笔验收</b>每次在 AI 里学完会自动记入本地学习区，回到工作台看「知识网络」和「错题本」，最终打印纯白 A4 卷脱屏手写过关。</div>' +
+          '<div class="guide-flow-item"><b>平时学新课</b>在首页顶部切好学科，点知识地图里的任意一课，进「课本学习」按步骤复制提示词发给智能体。</div>' +
+          '<div class="guide-flow-item"><b>考完试复盘</b>去「试卷诊断」把考过的卷子传进来，让智能体逐题找错因，错题会自动收进「错题本」。</div>' +
+          '<div class="guide-flow-item"><b>考前巩固与印卷</b>去「出卷打印」一键生成错题卷、复习试卷或 100 分标准卷，打印到 A4 纸上动笔独立做对。</div>' +
         '</div>',
     },
     {
-      id: 'g-setup',
-      nav: '1. 第一次上手',
-      kicker: 'STEP 01 · 开局准备',
-      title: '第一次拿到手怎么开局？（三选一即可）',
-      goMod: 'preview',
-      goLabel: '去课本学习',
-      bodyHtml:
-        '<div class="guide-desc">① 先在左侧栏底部选好你的<b>年级册次</b>和<b>学科</b>。<br>② 手头有考过的卷子去左侧「试卷诊断」传卷；有教材 PDF 去左侧「课本学习」导入；如果手头什么文件都没有，在「试卷诊断」左侧点「手头无试卷 · 5 题快速摸底」或直接复制下面这段话发给你的智能体即可建立初始档案。</div>' +
-        '<div class="guide-prompt">' +
-          '<div class="guide-prompt-bar"><span>无资料快速摸底示例话术（已带当前范围：' + esc(scopeText) + '）</span><button class="hb-btn-solid" style="height:26px;font-size:12px" data-copy-skill="$shiyuanskill 我现在在学 ' + esc(scopeText) + '，手头暂时没有现成试卷，请给我出 5 道快速体检题摸一下底，核对后生成学情诊断报告并记入我的学习档案。">复制话术</button></div>' +
-          '<pre>$shiyuanskill 我现在在学 ' + esc(scopeText) + '，手头暂时没有现成试卷，请给我出 5 道快速体检题摸一下底，核对后生成学情诊断报告并记入我的学习档案。</pre>' +
-        '</div>' +
-        '<div class="guide-verify">完成后回到工作台「试卷诊断」与「学习档案」，即可看到白底 HTML 诊断报告与当前年级全科掌握树状图。</div>',
-    },
-    {
-      id: 'g-exam',
-      nav: '2. 考后试卷诊断',
-      kicker: 'STEP 02 · 最快提分突破口',
-      title: '考完试怎么用：传试卷 → 按 3 步流程复制提示词 → 看报告与错题',
-      goMod: 'exam_papers',
-      goLabel: '前往试卷诊断',
-      bodyHtml:
-        '<div class="guide-desc"><b>第 1 步</b>：进入左侧「试卷诊断」，点右上角「+ 上传试卷原件」导入考卷 PDF / 照片（随时可点「预览原卷」整屏查看）。<br><b>第 2 步</b>：在第 1 步卡片里选填「考后说明」（写出错题题号、蒙对/不确定题号和得分），复制整卷分析提示词发给你的智能体。<br><b>第 3 步</b>：你的智能体产出报告后会自动呈现在下方，原地即可阅读；随后按第 2 步逐道深挖核心错题、第 3 步生成考前避坑卡或去「出卷打印」排 A4 巩固卷。</div>' +
-        '<div class="guide-verify">所有诊断报告、拆题简报与考前避坑卡都会按步骤直接列在「试卷诊断」页面里，错题同步沉淀进「错题本」。</div>',
-    },
-    {
-      id: 'g-homework',
-      nav: '3. 作业与错题辅导',
-      kicker: 'STEP 03 · 日常作业与单题攻克',
-      title: '日常写完作业核对、单道错题五步辅导（不直接甩答案）',
-      goMod: 'cuoti_ledger',
-      goLabel: '前往错题本',
-      bodyHtml:
-        '<div class="guide-desc">写完日常作业可直接拍图连同「课本学习」第 3 步的作业核对话术发给你的智能体，先判对错不剧透答案，再挑 1–2 道关键错题一步一问带着想通；如果是单道错题，也可进入「错题本」点右上角「+ 上传错题图」自动生成专属五步辅导提示词。</div>' +
-        '<div class="guide-prompt">' +
-          '<div class="guide-prompt-bar"><span>日常作业核对示例话术</span><button class="hb-btn-solid" style="height:26px;font-size:12px" data-copy-skill="$shiyuanskill 我刚写完一页作业（' + esc(scopeText) + '），发给你逐题核对，字迹不清处先向我确认，不要直接给完整答案，挑最关键的 1 到 2 道分步引导我订正并记入学习档案。">复制话术</button></div>' +
-          '<pre>$shiyuanskill 我刚写完一页作业（' + esc(scopeText) + '），发给你逐题核对，字迹不清处先向我确认，不要直接给完整答案，挑最关键的 1 到 2 道分步引导我订正并记入学习档案。</pre>' +
-        '</div>' +
-        '<div class="guide-verify">同一类错因累计出现 2 次会自动沉淀到「错题本」底部的易错自查清单，连续 3 次主动避开即自动划掉。</div>',
-    },
-    {
       id: 'g-textbook',
-      nav: '4. 课本同步与反讲',
-      kicker: 'STEP 04 · 同步新课与防假懂',
-      title: '在「课本学习」一页走完 4 步：预习 → 讲透反讲 → 练习核对 → 错题深挖',
+      nav: '3. 平时怎么学新课',
+      kicker: 'DAILY STUDY · 课本学习流程',
+      title: '一节课怎么学透：预习 → 讲透反讲 → 巩固练习 → 错题深挖',
       goMod: 'preview',
       goLabel: '前往课本学习',
       bodyHtml:
-        '<div class="guide-desc"><b>一页看清 4 步流程</b>：在首页点击任意课次，或直接进入左侧「课本学习」选中本课，右侧通过横排按钮切换 1 课前预习 · 2 新课讲透与反讲 · 3 巩固练习与核对 · 4 错题深挖与沉淀，每一步直接提供一键复制提示词，产出文件原地展示在下方。<br><b>如果刚导入新课本 PDF 还没有目录</b>，「课本学习」页会自动给出下载教材与解析目录的两步提示词，按顺序发给你的智能体即可。</div>' +
+        '<div class="guide-desc">在首页知识地图里点任意一课，就会直接来到「课本学习」页面。顶部一排 4 个按钮对应完整学课顺序：<br><b>1. 课前预习</b>：上课前花 5–10 分钟看预习卡，先知道这节讲什么。<br><b>2. 讲透新课与反讲</b>：没听懂的地方让智能体讲透，再用自己的话复述一遍检查有没有漏条件。<br><b>3. 巩固练习与核对</b>：拍写完的作业或做小测，不直接甩答案，先核对再挑重点题拆解。<br><b>4. 错题深挖</b>：把没弄懂的题一步步自己想明白，做对同类题才算过关。</div>' +
+        '<div class="guide-verify">每一步都配好了现成的「复制提示词」按钮，点一下发给智能体，做完后页面下方就能直接打开看，点「写入档案」就会同步更新首页知识地图。</div>',
+    },
+    {
+      id: 'g-exam',
+      nav: '4. 考完试怎么用',
+      kicker: 'EXAM REVIEW · 试卷诊断与错题本',
+      title: '拍卷子找真问题，把反复错的地方变成考前提醒',
+      goMod: 'exam_papers',
+      goLabel: '前往试卷诊断',
+      bodyHtml:
+        '<div class="guide-desc"><b>第 1 步（上传原卷）</b>：进「试卷诊断」，点「+ 上传试卷原件」导入考卷照片或 PDF。<br><b>第 2 步（写两句考后情况）</b>：顺手写清哪几题错了、哪几题是蒙对或不确定的，点复制提示词发给智能体。<br><b>第 3 步（沉淀错题与自查）</b>：分析报告会直接显示在下面，错题自动进入「错题本」；同一类错误出现 2 次会自动写进「自查与避坑」，以后连续 3 次自己避开就会自动划掉。</div>' +
         '<div class="guide-prompt">' +
-          '<div class="guide-prompt-bar"><span>解析新导入课本目录话术</span><button class="hb-btn-soft" style="height:26px;font-size:12px" data-copy-skill="$shiyuanskill 请帮我把当前学习区 原件/课本/ 中刚导入的课本（' + esc(scopeText) + '）单元与课次目录解析写入 档案/课本结构/，方便我在工作台按单元学习。">复制话术</button></div>' +
-          '<pre>$shiyuanskill 请帮我把当前学习区 原件/课本/ 中刚导入的课本（' + esc(scopeText) + '）单元与课次目录解析写入 档案/课本结构/，方便我在工作台按单元学习。</pre>' +
-        '</div>' +
-        '<div class="guide-prompt">' +
-          '<div class="guide-prompt-bar"><span>费曼反讲自测话术（揪出漏掉的前提条件）</span><button class="hb-btn-soft" style="height:26px;font-size:12px" data-copy-skill="$shiyuanskill 请围绕 ' + esc(scopeText) + '，让我合上课本用自己的话复述刚学过的核心概念或公式适用条件，请你对照教材挑出我漏掉的前提或说错的地方。">复制话术</button></div>' +
-          '<pre>$shiyuanskill 请围绕 ' + esc(scopeText) + '，让我合上课本用自己的话复述刚学过的核心概念或公式适用条件，请你对照教材挑出我漏掉的前提或说错的地方。</pre>' +
+          '<div class="guide-prompt-bar"><span>日常写完作业想直接核对？复制这句配作业照片发给智能体</span><button class="hb-btn-soft" style="height:26px;font-size:12px" data-copy-skill="我刚写完一页作业（' + esc(scopeText) + '），拍给你帮我逐题核对。看不清的字先跟我确认，不要直接把答案全发给我，挑最关键的 1 到 2 道错题一步步带着我自己想明白，并记入学习档案。">复制提示词</button></div>' +
+          '<pre>我刚写完一页作业（' + esc(scopeText) + '），拍给你帮我逐题核对。看不清的字先跟我确认，不要直接把答案全发给我，挑最关键的 1 到 2 道错题一步步带着我自己想明白，并记入学习档案。</pre>' +
         '</div>',
     },
     {
       id: 'g-paper',
-      nav: '5. 真题库与 A4 打印',
-      kicker: 'STEP 05 · 脱屏动笔验收',
-      title: '开源真题库抽题 + 纯白 A4 错题卷 / 阶段综合卷打印',
+      nav: '5. 怎么出卷与看档案',
+      kicker: 'PRACTICE & ARCHIVE · 动笔验收与复盘',
+      title: '打印 A4 纸质卷脱屏手写，随时在学习档案看进展',
       goMod: 'mkpaper',
       goLabel: '前往出卷打印',
       bodyHtml:
-        '<div class="guide-desc">看懂不算会，关掉屏幕独立写对才算过关。在「出卷打印」里可以一键切换<b>错题专项卷</b>（到期错题优先，可勾选从开源真题库配同知识点题）和<b>阶段综合卷</b>（单元 / 期中 / 期末），点击「打印 / 存 PDF」即输出干净留白的 A4 试卷。</div>' +
-        '<div class="guide-prompt">' +
-          '<div class="guide-prompt-bar"><span>下载开源 K12 真题库话术（覆盖小初高 2.2 万题）</span><button class="hb-btn-soft" style="height:26px;font-size:12px" data-copy-skill="$shiyuanskill 请调用 study-question-bank 帮我查看适合 ' + esc(scopeText) + ' 的开源真题库包，下载存进 原件/题库/ 并完成校验。">复制话术</button></div>' +
-          '<pre>$shiyuanskill 请调用 study-question-bank 帮我查看适合 ' + esc(scopeText) + ' 的开源真题库包，下载存进 原件/题库/ 并完成校验。</pre>' +
-        '</div>',
-    },
-    {
-      id: 'g-review',
-      nav: '6. 档案、网络与工具箱',
-      kicker: 'STEP 06 · 长期复利',
-      title: '知识网络、当前年级学习档案与学习工具箱',
-      goMod: 'profile_summary',
-      goLabel: '前往学习档案',
-      bodyHtml:
-        '<div class="guide-desc">• <b>知识网络</b>：红黄绿一眼看清当前学科整本课本的单元与课次掌握边界。<br>• <b>学习档案</b>：只聚焦当前年级全科，用树状图直观看清应掌握/已掌握/未掌握分布，以及六维认知能力和四环节闭环短板。<br>• <b>学习工具箱</b>：查看全部内置学习能力，以及你让 AI 开发的单文件离线 HTML 学习小工具（口算计时、单词闪卡、单位换算等）。</div>',
+        '<div class="guide-desc">看懂不算真学会，关掉屏幕在纸上独立做对才算过关。在「出卷打印」里选好单元范围，有三种现成试卷：<br>• <b>错题巩固</b>：专练之前没彻底过关的错题（可附带同类题）；<br>• <b>复习试卷</b>：自动混合选择题、填空题和应用/简答题，按所选单元均衡出题；<br>• <b>标准卷</b>：按真实考试结构分三大题配满分 100 分（一、选择题 + 二、填空题 + 三、应用与解答题 / 简答题），点「打印 A4 试卷」即可输出干净的纸质卷。<br><br>想看这段时间到底学得怎么样，去左侧「学习档案」就能一眼看到当前年级的掌握情况、常失分环节和历次测验记录。</div>',
     },
   ];
 
@@ -10222,8 +10539,11 @@ function bindEvents() {
         const v = knComputeView();
         v.groups.forEach((g) => { knet.collapsed[g.key] = true; });
         knet.collapsed['KN_EXTRA'] = true;
+        knet.unfoldUnits = {};
       } else if (a === 'expand-all') {
         knet.collapsed = {};
+        knet.foldUnseen = false;
+        knet.unfoldUnits = {};
       }
       renderHome();
       return;
@@ -10231,13 +10551,22 @@ function bindEvents() {
     const knUnit = e.target.closest('[data-hm-kn-unit]');
     if (knUnit) {
       const uk = knUnit.dataset.hmKnUnit;
-      knet.collapsed[uk] = !knet.collapsed[uk];
+      const foldedNow = !!knet.collapsed[uk] || (!!knet.foldUnseen && knet.filter === 'all' && !knet.unfoldUnits[uk]);
+      if (foldedNow) {
+        knet.collapsed[uk] = false;
+        knet.unfoldUnits[uk] = true;
+      } else {
+        knet.collapsed[uk] = true;
+        delete knet.unfoldUnits[uk];
+      }
       renderHome();
       return;
     }
     const knUnfold = e.target.closest('[data-hm-kn-unfold]');
     if (knUnfold) {
-      knet.unfoldUnits[knUnfold.dataset.hmKnUnfold] = true;
+      const uk = knUnfold.dataset.hmKnUnfold;
+      knet.collapsed[uk] = false;
+      knet.unfoldUnits[uk] = true;
       renderHome();
       return;
     }

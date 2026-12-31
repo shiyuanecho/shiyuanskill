@@ -360,6 +360,7 @@ def main():
     ap.add_argument("--force-config", action="store_true", help="强制覆盖已有 ~/.shiyuanskill/config.json 的学习区路径")
     ap.add_argument("--download-textbooks", action="store_true", help="按当前年级学科地区直接下载对应课本 PDF")
     ap.add_argument("--download-qbank", action="store_true", help="按当前学段学科直接下载对应开源 JSON 题库包")
+    ap.add_argument("--download-lessons", action="store_true", help="按当前年级学科版本从预制内容仓拉取预习卡与新课讲义并渲染 HTML")
     ap.add_argument("--skip-download", action="store_true", help="只建区、复制内置大纲并列出待下载清单，不实际下载")
     ap.add_argument("--json", action="store_true", help="输出结构化 JSON 结果")
     args = ap.parse_args()
@@ -450,6 +451,21 @@ def main():
         ]
         qb_result = run_json_subprocess(qb_cmd)
 
+    # Lesson packs step (prebuilt preview cards + study guides, never overwrites or alters progress)
+    lp_script = os.path.join(SKILL_DIR, "scripts", "fetch_lesson_pack.py")
+    lp_result = None
+    if os.path.isfile(lp_script) and (args.download_lessons or args.download_textbooks) and not args.skip_download:
+        lp_cmd = [
+            sys.executable, lp_script,
+            "--study", study_root,
+            "--grade", ginfo["folder_grade"],
+            "--subjects", ",".join(subjects),
+            "--json",
+        ]
+        if args.editions:
+            lp_cmd.extend(["--edition", args.editions])
+        lp_result = run_json_subprocess(lp_cmd)
+
     summary = {
         "ok": True,
         "study_root": study_root,
@@ -468,6 +484,7 @@ def main():
         "outlines_skipped": outlines_skipped,
         "textbooks": tb_result,
         "question_bank": qb_result,
+        "lesson_packs": lp_result,
     }
 
     if args.json:

@@ -1796,6 +1796,65 @@ def extract_quiz_from_md(md_text, limit=8):
     return out
 
 
+_QTYPE_OPEN_FORBID_RE = re.compile(
+    r'下列|下面|哪一|哪个|哪项|哪组|哪句|哪位|正确|错误|不符|选项|选出|选择|加点|以上|以下|如图|看图|划线|画线|读音相同|读音不同|书写有误'
+)
+
+
+def _clean_qbank_math_text(s):
+    """清理开源题库里残留的轻量 LaTeX 符号，避免打印试卷出现 $18$ 或 \\text{、}。"""
+    t = str(s or '')
+    if not t:
+        return ''
+    if '$' not in t and '\\' not in t:
+        return t
+    t = re.sub(r'\\text\{([^}]*)\}', r'\1', t)
+    t = re.sub(r'\\frac\{([^{}]+)\}\{([^{}]+)\}', r'\1/\2', t)
+    for src, dst in (
+        ('\\times', '×'), ('\\div', '÷'), ('\\cdot', '·'), ('\\pm', '±'),
+        ('\\le', '≤'), ('\\leq', '≤'), ('\\ge', '≥'), ('\\geq', '≥'),
+        ('\\neq', '≠'), ('\\approx', '≈'), ('\\cdots', '…'), ('\\ldots', '…'),
+        ('\\circ', '°'), ('\\degree', '°'), ('\\%', '%'), ('\\,', ' '), ('\\;', ' '),
+    ):
+        t = t.replace(src, dst)
+    t = t.replace('$$', '').replace('$', '')
+    return re.sub(r'[ \t]{2,}', ' ', t).strip()
+
+
+def _infer_paper_qtype(raw_type, stem, options=None, subj=''):
+    rt = str(raw_type or '').strip().lower()
+    st = str(stem or '')
+    is_sci = subj in ('数学', '物理', '化学', '科学')
+    apply_lbl = '应用题' if is_sci else '简答题'
+    if rt in ('single_choice', 'multiple_choice', 'choice') or (isinstance(options, dict) and options) or re.search(r'(?:^|\n)\s*A[\.、．]', st):
+        return 'choice', '选择题'
+    if rt in ('fill_blank', 'fill', 'blank') or re.search(r'_{2,}|（\s{2,}）|\(\s{2,}\)|填空', st):
+        return 'fill', '填空题'
+    if rt in ('solution', 'apply', 'short_answer', 'essay', 'calculation', 'proof'):
+        return 'apply', apply_lbl
+    if re.search(r'求|计算|解方程|证明|多少|一共|还剩|平均|几倍|为什么|说说|简述|概括|谈谈|写出', st):
+        return 'apply', apply_lbl
+    return 'fill', '填空题'
+
+
+def _can_convert_open(raw_type, stem, opts, ans_key):
+    if str(raw_type or '').lower() != 'single_choice' or not isinstance(opts, dict) or not opts:
+        return False, ''
+    ak = str(ans_key or '').strip().upper()
+    if len(ak) != 1 or ak not in opts:
+        return False, ''
+    ans_txt = _clean_qbank_math_text(opts.get(ak) or '').strip()
+    if not ans_txt or len(ans_txt) > 48:
+        return False, ''
+    if re.search(r'以上都|全部|都对|都不对|A和B|B和C|无法确定', ans_txt):
+        return False, ''
+    if _QTYPE_OPEN_FORBID_RE.search(stem or ''):
+        return False, ''
+    if not re.search(r'[？?]|什么|谁|哪|几|多少|怎么|怎样|为什么', stem or ''):
+        return False, ''
+    return True, ans_txt
+
+
 def _clean_wrong_stem(q):
     s = str(q or '').strip()
     # 去掉「（当时写…）」这类历史作答备注，避免把上次错误答案带到新试卷题干上；保留正常填空括号
@@ -1869,9 +1928,15 @@ def build_paper_bank(study_root):
             ana_parts.append('重难点：' + it['keyPoint'])
         if it.get('stuckPoint') and it['stuckPoint'] != '—':
             ana_parts.append('易错点：' + it['stuckPoint'])
+        qt_code, qt_lbl = _infer_paper_qtype(it.get('questionType') or '', q, None, subj or '数学')
         item = {
             'id': 'ledger:' + it['id'],
             'sourceType': '错题台账',
+            'qType': qt_code,
+            'qTypeLabel': qt_lbl,
+            'rawStem': q,
+            'correctOptionText': '',
+            'canConvertOpen': False,
             'question': q,
             'answer': ans,
             'analysis': '；'.join(ana_parts),
@@ -1915,9 +1980,15 @@ def build_paper_bank(study_root):
                 bank_stats['skippedImg'] += 1
                 continue
             nkey = 'q:' + _norm_match_text(qt)[:50]
+            qt_code, qt_lbl = _infer_paper_qtype('', qt, None, subj or '数学')
             item = {
                 'id': 'card:' + o['id'] + ':' + str(idx),
                 'sourceType': '学习卡',
+                'qType': qt_code,
+                'qTypeLabel': qt_lbl,
+                'rawStem': qt,
+                'correctOptionText': '',
+                'canConvertOpen': False,
                 'question': qt,
                 'answer': str(q.get('answer') or '').strip(),
                 'analysis': '',
@@ -1972,7 +2043,7 @@ def build_paper_bank(study_root):
                 for idx, q in enumerate(data['questions']):
                     if not isinstance(q, dict):
                         continue
-                    qt = re.sub(r'\s+', ' ', str(q.get('text') or '')).strip()
+                    qt = _clean_qbank_math_text(re.sub(r'\s+', ' ', str(q.get('text') or '')).strip())
                     if len(qt) < 4:
                         continue
                     if re.search(r'看图|如图|下图|上图|图中|下面的数轴|下列图形|下面的图形', qt):
@@ -1980,7 +2051,7 @@ def build_paper_bank(study_root):
                         continue
                     opts = q.get('options')
                     if isinstance(opts, dict) and opts:
-                        opt_line = '  '.join('%s. %s' % (k, str(v).strip()) for k, v in opts.items())
+                        opt_line = '  '.join('%s. %s' % (k, _clean_qbank_math_text(str(v).strip())) for k, v in opts.items())
                         full_q = qt + '\n' + opt_line
                     else:
                         full_q = qt
@@ -1993,6 +2064,11 @@ def build_paper_bank(study_root):
                     if g_num in cn_grades and sem_raw in ('上', '下'):
                         vol = cn_grades[g_num] + '年级' + sem_raw + '册'
                     subj = subj_map.get(q.get('subjectKey') or '', bank_subj)
+                    raw_qt = str(q.get('questionType') or '')
+                    qt_code, qt_lbl = _infer_paper_qtype(raw_qt, qt, opts, subj)
+                    ans_clean = _clean_qbank_math_text(str(q.get('answer') or '').strip())
+                    ana_clean = _clean_qbank_math_text(str(q.get('analysis') or '').strip())
+                    can_open, open_ans = _can_convert_open(raw_qt, qt, opts, ans_clean)
                     book_title = ''
                     if subj and g_num in cn_grades and sem_raw in ('上', '下'):
                         gcn = cn_grades[g_num]
@@ -2019,9 +2095,14 @@ def build_paper_bank(study_root):
                         'sourceType': '真题库',
                         'bankId': bank_id,
                         'bankTitle': bank_title,
+                        'qType': qt_code,
+                        'qTypeLabel': qt_lbl,
+                        'rawStem': qt,
+                        'correctOptionText': open_ans,
+                        'canConvertOpen': can_open,
                         'question': full_q,
-                        'answer': str(q.get('answer') or '').strip(),
-                        'analysis': str(q.get('analysis') or '').strip(),
+                        'answer': ans_clean,
+                        'analysis': ana_clean,
                         'subject': subj,
                         'knowledgePoint': kp,
                         'bookTitle': book_title,
